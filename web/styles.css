@@ -18,6 +18,9 @@ header { padding-bottom: 1.35rem; border-bottom: 1px solid var(--line); }
 h1, h2, p, dl, dd { margin: 0; }
 h1 { font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: 1.02; letter-spacing: -.055em; font-weight: 650; }
 h2 { font-size: 1rem; font-weight: 700; }
+h3 { margin: 1rem 0 0; font-size: .95rem; }
+nav { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin-top: .85rem; }
+nav a { color: var(--accent); font-weight: 600; text-underline-offset: .22em; }
 .eyebrow { color: var(--accent); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .6rem; }
 .connection { padding: 1.45rem 0; }
 .actions, .section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
@@ -63,4 +66,10 @@ form label { display: block; margin-bottom: .35rem; font-weight: 600; font-size:
 #comparison-result { margin-top: .7rem; font-size: .9rem; }
 #history { list-style: none; margin: .65rem 0 0; padding: 0; }
 #history li { display: grid; grid-template-columns: minmax(5rem, 1fr) 2fr; gap: .3rem 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+#note-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); gap: .4rem; margin-top: .85rem; }
+#note-picker button, #song-notes button { padding: .35rem; min-width: 2.75rem; }
+#song-notes { display: flex; flex-wrap: wrap; gap: .35rem; margin: .8rem 0; padding: 0; list-style: none; }
+.song-actions { margin: .85rem 0; }
+#song-status:empty { display: none; }
+#song-status { margin-bottom: .6rem; font-size: .9rem; }
 @media (max-width: 29rem) { .readings { grid-template-columns: 1fr; } }

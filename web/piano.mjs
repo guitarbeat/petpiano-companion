@@ -39,6 +39,31 @@ export function decode(packets) {
     level: field(words[34], 24, 7),
     firmwareVolume: field(words[34], 3, 7),
     upstreamVolume: field(words[35], 3, 7),
+    firmware: {
+      mode: field(words[34], 0, 3),
+      melodyAssist: Boolean(field(words[34], 2, 1)),
+      maxPortions: field(words[34], 6, 255),
+      rewardDue: field(words[34], 14, 255),
+      step: field(words[34], 22, 3),
+      jammed: Boolean(field(words[34], 30, 1)),
+      birthday: {
+        day: field(words[35], 0, 31),
+        month: field(words[35], 5, 15),
+        yearCode: field(words[35], 9, 63),
+      },
+      songMode: field(words[35], 15, 3),
+      meals: [0, 1, 2].map(index => ({
+        enabled: Boolean(field(words[34], 27 + index, 1)),
+        hour: field(words[37], index * 7 + 2, 15),
+        minute: field(words[37], index * 7, 3) * 15,
+        pm: Boolean(field(words[37], index * 7 + 6, 1)),
+        portions: field(words[35], 17 + index * 5, 31),
+      })),
+      battery: field(words[37], 21, 127),
+      powerInputLow: Boolean(field(words[37], 28, 1)),
+      doubleNote: Boolean(field(words[37], 29, 1)),
+      rtcYear: field(words[36], 26, 63),
+    },
   };
 }
 

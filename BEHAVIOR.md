@@ -101,7 +101,9 @@ array has 25 slots at state offsets `0xac–0xc4`, with the length at
 `0xc7`. A missing file selects the built-in 25-entry default
 (`0x400da9f8`). The writer at `0x400daa80` emits one decimal number and
 newline per entry. MainLogicTask can save the locally recorded sequence
-there. The characteristic 35 custom-song field selects a mode; the
+there. The local recording handler at `0x400dc7b0` stores sample IDs
+1–18. Those are the IDs supported by the web editor. The characteristic
+35 custom-song field selects a mode; the
 observed GATT definitions contain no bulk song payload characteristic.
 
 ## Reproduction and open checks

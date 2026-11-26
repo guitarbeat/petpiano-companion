@@ -19,6 +19,44 @@ let monitorTimer;
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
 
+function renderRows(container, entries) {
+  container.replaceChildren(...entries.map(([name, text]) => {
+    const row = document.createElement("div");
+    const label = document.createElement("dt");
+    const value = document.createElement("dd");
+    label.textContent = name;
+    value.textContent = text;
+    row.append(label, value);
+    return row;
+  }));
+}
+
+function renderFirmware(firmware) {
+  const { mode, step, melodyAssist, maxPortions, rewardDue, jammed, battery,
+    powerInputLow, doubleNote, birthday, songMode, rtcYear, meals } = firmware;
+  renderRows(element("firmware-status"), [
+    ["Mode code", mode],
+    ["Training step", step],
+    ["Melody assist", melodyAssist ? "On" : "Off"],
+    ["Double note", doubleNote ? "On" : "Off"],
+    ["Custom-song code", songMode],
+    ["Daily request limit", maxPortions],
+    ["Training rewards due today", rewardDue],
+    ["Motor jam flag", jammed ? "Set" : "Clear"],
+    ["Battery estimate", battery <= 100 ? `${battery}%` : `Out of range (${battery})`],
+    ["Power input · GPIO 4", powerInputLow ? "Low" : "High"],
+    ["Clock year code", rtcYear],
+    ["Birthday · month / day / year code", `${birthday.month} / ${birthday.day} / ${birthday.yearCode}`],
+  ]);
+  renderRows(element("firmware-meals"), meals.map(({ enabled, hour, minute, pm, portions }, index) => {
+    if (!enabled) return [`Meal ${index + 1}`, "Disabled"];
+    const time = hour >= 1 && hour <= 12
+      ? `${hour}:${pad(minute)} ${pm ? "PM" : "AM"}`
+      : `Invalid hour (${hour})`;
+    return [`Meal ${index + 1}`, `${time} · ${portions} requested units`];
+  }));
+}
+
 function render({ packets, values, capturedAt }, source) {
   const { clock, level, firmwareVolume, upstreamVolume } = values;
   element("snapshot").hidden = false;
@@ -35,15 +73,11 @@ function render({ packets, values, capturedAt }, source) {
   element("volume-firmware").textContent = `${firmwareVolume} / 7`;
   element("volume-upstream").textContent = `${upstreamVolume} / 7`;
 
-  element("packets").replaceChildren(...channels.map(channel => {
-    const row = document.createElement("div");
-    const label = document.createElement("dt");
-    const value = document.createElement("dd");
-    label.textContent = channel;
-    value.textContent = Array.from(packets[channel], byte => byte.toString(16).padStart(2, "0")).join(" ");
-    row.append(label, value);
-    return row;
-  }));
+  renderFirmware(values.firmware);
+  renderRows(element("packets"), channels.map(channel => [
+    channel,
+    Array.from(packets[channel], byte => byte.toString(16).padStart(2, "0")).join(" "),
+  ]));
 }
 
 function errorMessage(error) {

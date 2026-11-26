@@ -17,6 +17,20 @@ stops on error or when the tab is hidden. The last 25 successful reads
 stay in the tab. **Export JSON** saves those reads and any recorded
 volume comparisons.
 
+**Firmware status & schedule** shows the fields decoded using
+`main.bin`, including the reward-due counter, battery estimate, and
+three meal slots. The installed retail firmware has yet to be identified.
+
+**Custom song** builds or opens the SD card's `cs.pp` format. Add sample
+IDs 1–18, remove any entry, then download a file containing 1–25 entries.
+Choose a single volume subfolder of the SD card's `RAW` directory to
+preview the sequence with the actual WAV samples in Chrome.
+Back up the existing `cs.pp` before copying the new one to the card with
+the piano powered off. See [song file evidence](../BEHAVIOR.md#audio-and-custom-songs).
+The supplied build reaches custom playback when melody assist is enabled
+and `custom_song` is 1. Check the retail unit's settings before copying
+any files to its card.
+
 The page uses the browser’s Bluetooth adapter and makes no characteristic
 writes. The HTTP server only serves local files. Loopback gives Chrome the
 secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).

@@ -6,15 +6,21 @@
   <title>Pet Piano</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./song.mjs"></script>
 </head>
 <body>
   <main>
     <header>
       <p class="eyebrow">Bluetooth readout</p>
       <h1>Pet Piano</h1>
+      <nav aria-label="Tools">
+        <a href="#connection">Bluetooth</a>
+        <a href="#song">Custom song</a>
+        <a href="#history-heading">Read history</a>
+      </nav>
     </header>
 
-    <section aria-label="Connection" class="connection">
+    <section id="connection" aria-label="Connection" class="connection">
       <div class="actions">
         <button id="connect" type="button">Connect &amp; read</button>
         <button id="monitor" type="button" class="secondary" aria-pressed="false" disabled>Monitor</button>
@@ -41,12 +47,52 @@
       </dl>
 
       <details>
+        <summary>Firmware status &amp; schedule</summary>
+        <p class="muted">Decoded with the supplied main.bin layout. Your retail firmware version is unverified.</p>
+        <dl id="firmware-status" class="diagnostics"></dl>
+        <h3>Scheduled meals</h3>
+        <dl id="firmware-meals" class="diagnostics"></dl>
+      </details>
+
+      <details>
         <summary>Bluetooth diagnostics</summary>
         <dl class="diagnostics">
           <div><dt>Volume from main.bin · 34</dt><dd id="volume-firmware"></dd></div>
           <div><dt>Volume from PetPianoHass · 35</dt><dd id="volume-upstream"></dd></div>
         </dl>
         <dl id="packets" class="packets"></dl>
+      </details>
+    </section>
+
+    <section id="song" class="panel" aria-labelledby="song-heading">
+      <div class="section-heading">
+        <h2 id="song-heading">Custom song</h2>
+        <output id="song-count" aria-live="polite"></output>
+      </div>
+      <p class="muted">Tap sample IDs to build a sequence. Tap any entry in the sequence to remove it.</p>
+      <div id="note-picker" aria-label="Piano sample IDs"></div>
+      <ol id="song-notes" aria-label="Song sequence"></ol>
+      <p id="song-empty" class="muted">Your sequence is empty.</p>
+      <div class="actions song-actions">
+        <button id="song-download" type="button" disabled>Download cs.pp</button>
+        <button id="song-import" type="button" class="secondary">Open cs.pp</button>
+        <button id="song-undo" type="button" class="secondary" disabled>Undo</button>
+        <input id="song-file" type="file" accept=".pp,text/plain" hidden>
+      </div>
+      <p id="song-status" role="status"></p>
+      <details>
+        <summary>Preview with your piano’s WAV files</summary>
+        <p class="muted">Choose one volume folder inside RAW on the SD card to load its samples.</p>
+        <div class="actions song-actions">
+          <button id="load-audio" type="button" class="secondary">Choose sample folder</button>
+          <button id="play-song" type="button" class="secondary" disabled>Play sequence</button>
+          <input id="audio-files" type="file" webkitdirectory hidden>
+        </div>
+        <p id="audio-status" class="muted" role="status"></p>
+      </details>
+      <details>
+        <summary>Use the file on your piano</summary>
+        <p class="muted">Back up the existing cs.pp first. With the piano powered off, copy the downloaded file to the root of its SD card as cs.pp. Reinsert the card and turn on the piano. Custom-song playback must be enabled on the piano.</p>
       </details>
     </section>
 
