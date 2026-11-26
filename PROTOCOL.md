@@ -52,6 +52,11 @@ This is the control channel. Four characteristics, no descriptors:
 
 ## Payload map
 
+This is the retail baseline. The [supplied-image analysis and retail read](FIRMWARE.md)
+corroborate the service UUIDs and four-byte reads. The supplied image places
+some settings and schedule fields differently, and its relationship to the
+installed retail firmware is unresolved.
+
 Source: PetPianoHass at commit `e88ea01ad0fa349f9c0c0e9b3339986fab178977`,
 by [Batareya16](https://github.com/batareya16). See the pinned
 [field definitions](https://github.com/batareya16/PetPianoHass/blob/e88ea01ad0fa349f9c0c0e9b3339986fab178977/custom_components/pet_piano/const.py)

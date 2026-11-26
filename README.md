@@ -17,8 +17,9 @@ characteristics. [PetPianoHass](https://github.com/batareya16/PetPianoHass)
 independently mapped their payloads. [PROTOCOL.md](PROTOCOL.md) records the
 upstream field map and the checks still needed on this unit.
 [FIRMWARE.md](FIRMWARE.md) records what the supplied ESP32 image confirms.
-The first milestone is to trace the GATT handlers and how they read or
-update device state.
+All four characteristics resolve to one firmware callback. A retail read
+confirmed the four-byte responses. Some field positions differ between
+the supplied binary and the PetPianoHass retail map.
 
 ## Hardware
 

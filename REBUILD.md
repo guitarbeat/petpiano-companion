@@ -39,6 +39,9 @@ as every change.
 
 ## Decision log
 
+- 2026-11-26: Map the supplied image in Ghidra 12.2 with the checked-in
+  script. Keep the Ghidra project and REA evidence outside Git. Record
+  the retail read alongside the static map and keep their provenance.
 - 2026-11-26: Prioritize understanding the supplied stock ESP32 firmware.
   Use the retail BLE capture and PetPianoHass as independent evidence for
   checking firmware findings. A companion app is a possible follow-on.
