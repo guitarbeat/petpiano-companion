@@ -7,6 +7,8 @@ const status = element("status");
 const monitor = element("monitor");
 const observed = element("observed");
 const calibration = element("grams-per-portion");
+const views = [...document.querySelectorAll("[data-view]")];
+const navigation = [...document.querySelectorAll("nav a")];
 const history = [];
 const comparisons = new Map();
 let device;
@@ -17,6 +19,20 @@ let busy = false;
 let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
+
+function showView() {
+  const hash = location.hash.slice(1);
+  const selected = hash === "history-heading" ? "activity" :
+    views.some(view => view.id === hash) ? hash : "overview";
+  for (const view of views) view.hidden = view.id !== selected;
+  for (const link of navigation) {
+    if (link.hash === `#${selected}`) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+window.addEventListener("hashchange", showView);
+showView();
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -106,6 +122,9 @@ calibration.addEventListener("input", renderGrams);
 function render({ packets, values, capturedAt }, source) {
   const { clock, level, firmwareVolume, upstreamVolume } = values;
   element("snapshot").hidden = false;
+  element("empty-overview").hidden = true;
+  element("snapshot").dataset.source = source.startsWith("Stale") ? "stale" :
+    capturedAt ? "live" : "sample";
   element("snapshot-source").textContent = capturedAt
     ? `${source} · ${capturedAt.toLocaleTimeString()}`
     : source;
@@ -116,6 +135,13 @@ function render({ packets, values, capturedAt }, source) {
     ? formatDate(clock)
     : "Clock packet has out-of-range fields.";
   element("level").textContent = String(level);
+  const volumesAgree = firmwareVolume === upstreamVolume;
+  element("volume-summary").textContent = volumesAgree
+    ? `${firmwareVolume} / 7`
+    : `${firmwareVolume} vs ${upstreamVolume}`;
+  element("volume-note").textContent = volumesAgree
+    ? "Both decoders agree"
+    : "main.bin / PetPianoHass";
   element("volume-firmware").textContent = `${firmwareVolume} / 7`;
   element("volume-upstream").textContent = `${upstreamVolume} / 7`;
 
@@ -155,6 +181,7 @@ function updateControls() {
 }
 
 function updateHistory() {
+  element("empty-history").hidden = history.length > 0;
   element("history").replaceChildren(...history.map(snapshot => {
     const row = document.createElement("li");
     const time = document.createElement("time");
@@ -191,6 +218,7 @@ demo.addEventListener("click", () => {
   showingLive = false;
   stopMonitoring();
   render({ packets: sample, values: decode(sample) }, "Recorded sample · Nov 26, 2026");
+  location.hash = "overview";
   status.textContent = "Showing a recorded read from the retail piano.";
 });
 

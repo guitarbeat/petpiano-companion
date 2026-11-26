@@ -17,6 +17,9 @@ stops on error or when the tab is hidden. The last 25 successful reads
 stay in the tab. **Export JSON** saves those reads and any recorded
 volume comparisons.
 
+**Overview** shows the latest reading. **Activity** holds live history,
+export, and volume comparison. **Custom song** opens the SD card editor.
+
 **Firmware status & schedule** shows the fields decoded using
 `main.bin`, including the reward-due counter, battery estimate, and
 three meal slots. The installed retail firmware has yet to be identified.

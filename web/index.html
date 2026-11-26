@@ -11,12 +11,11 @@
 <body>
   <main>
     <header>
-      <p class="eyebrow">Bluetooth readout</p>
       <h1>Pet Piano</h1>
       <nav aria-label="Tools">
-        <a href="#connection">Bluetooth</a>
+        <a href="#overview" aria-current="page">Overview</a>
         <a href="#song">Custom song</a>
-        <a href="#history-heading">Read history</a>
+        <a href="#activity">Activity</a>
       </nav>
     </header>
 
@@ -29,9 +28,15 @@
       <p id="status" role="status">Ready to read a nearby piano.</p>
     </section>
 
+    <div id="overview" data-view>
+    <section id="empty-overview" class="empty-state" aria-labelledby="empty-heading">
+      <h2 id="empty-heading">Read your piano</h2>
+      <p>Connect to see its clock, training level, and schedule. You can also explore a recorded sample.</p>
+    </section>
+
     <section id="snapshot" aria-labelledby="snapshot-heading" hidden>
       <div class="section-heading">
-        <h2 id="snapshot-heading">Snapshot</h2>
+        <h2 id="snapshot-heading">Piano overview</h2>
         <p id="snapshot-source"></p>
       </div>
       <dl class="readings">
@@ -43,6 +48,11 @@
         <div>
           <dt>Training level</dt>
           <dd id="level" class="reading"></dd>
+        </div>
+        <div>
+          <dt>Volume</dt>
+          <dd id="volume-summary" class="reading"></dd>
+          <dd id="volume-note" class="muted"></dd>
         </div>
       </dl>
 
@@ -78,8 +88,9 @@
         <dl id="packets" class="packets"></dl>
       </details>
     </section>
+    </div>
 
-    <section id="song" class="panel" aria-labelledby="song-heading">
+    <section id="song" data-view hidden class="panel" aria-labelledby="song-heading">
       <div class="section-heading">
         <h2 id="song-heading">Custom song</h2>
         <output id="song-count" aria-live="polite"></output>
@@ -111,6 +122,17 @@
       </details>
     </section>
 
+    <div id="activity" data-view hidden>
+    <section class="panel" aria-labelledby="history-heading">
+      <div class="section-heading">
+        <h2 id="history-heading">Live read history</h2>
+        <button id="export" type="button" class="secondary" disabled>Export JSON</button>
+      </div>
+      <p id="history-hint" class="muted">Live reads are kept in this tab. Monitor reads every 30 seconds while the tab is visible.</p>
+      <p id="empty-history" class="empty-state">Live readings will appear here after you connect.</p>
+      <ol id="history" aria-describedby="history-hint"></ol>
+    </section>
+
     <section class="panel" aria-labelledby="volume-heading">
       <h2 id="volume-heading">Check the volume layout</h2>
       <p class="muted">Set a volume in the official app, disconnect it, then take a fresh read here. Compare two different settings to see which Bluetooth field follows the volume.</p>
@@ -128,14 +150,7 @@
       <p id="comparison-result" role="status">A fresh live reading is required.</p>
     </section>
 
-    <section class="panel" aria-labelledby="history-heading">
-      <div class="section-heading">
-        <h2 id="history-heading">Live read history</h2>
-        <button id="export" type="button" class="secondary" disabled>Export JSON</button>
-      </div>
-      <p id="history-hint" class="muted">Live reads are kept in this tab. Monitor reads every 30 seconds while the tab is visible.</p>
-      <ol id="history" aria-describedby="history-hint"></ol>
-    </section>
+    </div>
   </main>
 </body>
 </html>
