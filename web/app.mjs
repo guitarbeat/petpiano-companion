@@ -1,11 +1,20 @@
-import { channels, decode, readPiano, sample, serviceUUID } from "./piano.mjs";
+import { channels, compareVolume, decode, readPiano, sample, serviceUUID } from "./piano.mjs";
 
 const element = id => document.getElementById(id);
 const connect = element("connect");
 const demo = element("demo");
 const status = element("status");
+const monitor = element("monitor");
+const observed = element("observed");
+const history = [];
+const comparisons = new Map();
 let device;
+let historyDevice;
 let lastLive;
+let showingLive = false;
+let busy = false;
+let monitoring = false;
+let monitorTimer;
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -51,14 +60,64 @@ function errorMessage(error) {
   }
 }
 
+function updateControls() {
+  const canCompare = showingLive && !busy && !monitoring;
+  connect.disabled = busy || !navigator.bluetooth;
+  connect.textContent = device ? "Refresh" : "Connect & read";
+  demo.disabled = busy;
+  monitor.disabled = !monitoring && (!device || busy || document.hidden);
+  monitor.textContent = monitoring ? "Stop monitor" : "Monitor";
+  monitor.setAttribute("aria-pressed", String(monitoring));
+  observed.disabled = !canCompare;
+  element("record").disabled = !canCompare;
+  element("export").disabled = history.length === 0;
+}
+
+function updateHistory() {
+  element("history").replaceChildren(...history.map(snapshot => {
+    const row = document.createElement("li");
+    const time = document.createElement("time");
+    time.dateTime = snapshot.capturedAt.toISOString();
+    time.textContent = snapshot.capturedAt.toLocaleTimeString();
+    const reading = document.createElement("span");
+    const { level, firmwareVolume, upstreamVolume } = snapshot.values;
+    reading.textContent = `Level ${level} · Volume 34: ${firmwareVolume}, 35: ${upstreamVolume}`;
+    row.append(time, reading);
+    return row;
+  }));
+
+  const messages = {
+    more: "Record reads at two different volume settings.",
+    both: "Both fields match. These readings don’t distinguish the layouts.",
+    firmware: "Characteristic 34 matches all recorded observations.",
+    upstream: "Characteristic 35 matches all recorded observations.",
+    neither: "Neither field matches every observation. Recheck the official app values.",
+  };
+  const count = comparisons.size;
+  element("comparison-result").textContent = count
+    ? `${count} recorded · ${messages[compareVolume([...comparisons.values()])]}`
+    : "A fresh live reading is required.";
+  updateControls();
+}
+
+function stopMonitoring() {
+  monitoring = false;
+  clearTimeout(monitorTimer);
+  updateControls();
+}
+
 demo.addEventListener("click", () => {
+  showingLive = false;
+  stopMonitoring();
   render({ packets: sample, values: decode(sample) }, "Recorded sample · Nov 26, 2026");
   status.textContent = "Showing a recorded read from the retail piano.";
 });
 
-connect.addEventListener("click", async () => {
-  connect.disabled = true;
-  demo.disabled = true;
+async function refresh() {
+  if (busy) return;
+  clearTimeout(monitorTimer);
+  busy = true;
+  updateControls();
   try {
     if (!device) {
       status.textContent = "Choose PetPiano in Chrome’s Bluetooth picker.";
@@ -68,21 +127,80 @@ connect.addEventListener("click", async () => {
       });
     }
     status.textContent = "Connecting to PetPiano…";
-    lastLive = await readPiano(device.gatt, phase => { status.textContent = phase; });
+    const snapshot = await readPiano(device.gatt, phase => { status.textContent = phase; });
+    if (device.id !== historyDevice) {
+      historyDevice = device.id;
+      history.length = 0;
+      comparisons.clear();
+    }
+    lastLive = snapshot;
+    showingLive = true;
+    history.unshift(snapshot);
+    if (history.length > 25) history.pop();
+    observed.value = "";
     render(lastLive, "Live read");
-    status.textContent = "Read complete. Bluetooth disconnected.";
+    status.textContent = monitoring ? "Monitoring · next read in 30 seconds." : "Read complete. Bluetooth disconnected.";
   } catch (error) {
     device = undefined;
+    showingLive = false;
+    stopMonitoring();
     if (lastLive) render(lastLive, "Stale · last successful read");
     status.textContent = errorMessage(error);
   } finally {
-    connect.textContent = device ? "Refresh" : "Connect & read";
-    connect.disabled = false;
-    demo.disabled = false;
+    busy = false;
+    updateHistory();
+    if (monitoring && !document.hidden) monitorTimer = setTimeout(refresh, 30_000);
   }
+}
+
+connect.addEventListener("click", refresh);
+monitor.addEventListener("click", () => {
+  if (monitoring) {
+    stopMonitoring();
+    status.textContent = "Monitoring stopped.";
+  } else if (device && !busy && !document.hidden) {
+    monitoring = true;
+    refresh();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && monitoring) {
+    stopMonitoring();
+    if (!busy) status.textContent = "Monitoring stopped when the tab was hidden.";
+  }
+  updateControls();
+});
+
+element("comparison").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!showingLive || busy || monitoring || observed.value === "") return;
+  const { firmwareVolume, upstreamVolume } = lastLive.values;
+  comparisons.set(lastLive.capturedAt.toISOString(), {
+    capturedAt: lastLive.capturedAt,
+    observed: Number(observed.value),
+    firmwareVolume,
+    upstreamVolume,
+  });
+  updateHistory();
+});
+
+element("export").addEventListener("click", () => {
+  const snapshots = history.map(snapshot => ({
+    ...snapshot,
+    packets: Object.fromEntries(channels.map(channel => [channel, [...snapshot.packets[channel]]])),
+  }));
+  const url = URL.createObjectURL(new Blob([
+    JSON.stringify({ snapshots, comparisons: [...comparisons.values()] }, null, 2),
+  ], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "pet-piano-readings.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
 });
 
 if (!navigator.bluetooth) {
   connect.disabled = true;
   status.textContent = "Open this local page in Google Chrome to use Bluetooth.";
 }
+updateControls();

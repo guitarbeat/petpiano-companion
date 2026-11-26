@@ -17,6 +17,7 @@
     <section aria-label="Connection" class="connection">
       <div class="actions">
         <button id="connect" type="button">Connect &amp; read</button>
+        <button id="monitor" type="button" class="secondary" aria-pressed="false" disabled>Monitor</button>
         <button id="demo" type="button" class="secondary">View sample</button>
       </div>
       <p id="status" role="status">Ready to read a nearby piano.</p>
@@ -45,9 +46,34 @@
           <div><dt>Volume from main.bin · 34</dt><dd id="volume-firmware"></dd></div>
           <div><dt>Volume from PetPianoHass · 35</dt><dd id="volume-upstream"></dd></div>
         </dl>
-        <p class="muted">Volume layout is unverified on this piano.</p>
         <dl id="packets" class="packets"></dl>
       </details>
+    </section>
+
+    <section class="panel" aria-labelledby="volume-heading">
+      <h2 id="volume-heading">Check the volume layout</h2>
+      <p class="muted">Set a volume in the official app, disconnect it, then take a fresh read here. Compare two different settings to see which Bluetooth field follows the volume.</p>
+      <form id="comparison">
+        <label for="observed">Volume in official app</label>
+        <div class="actions">
+          <select id="observed" disabled required>
+            <option value="">Choose 0–7</option>
+            <option>0</option><option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option><option>7</option>
+          </select>
+          <button id="record" type="submit" class="secondary" disabled>Record comparison</button>
+        </div>
+      </form>
+      <p id="comparison-result" role="status">A fresh live reading is required.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="history-heading">
+      <div class="section-heading">
+        <h2 id="history-heading">Live read history</h2>
+        <button id="export" type="button" class="secondary" disabled>Export JSON</button>
+      </div>
+      <p id="history-hint" class="muted">Live reads are kept in this tab. Monitor reads every 30 seconds while the tab is visible.</p>
+      <ol id="history" aria-describedby="history-hint"></ol>
     </section>
   </main>
 </body>

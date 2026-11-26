@@ -35,6 +35,15 @@ button {
 }
 button.secondary { color: var(--accent); background: transparent; border-color: var(--line); }
 button:disabled { opacity: .55; cursor: default; }
+select {
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  padding: .5rem .7rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 #status { margin-top: .7rem; }
 #status, .muted, #snapshot-source { color: var(--muted); font-size: .9rem; }
@@ -47,4 +56,11 @@ summary { font-weight: 600; cursor: pointer; }
 .diagnostics, .packets { margin-top: .75rem; }
 .diagnostics > div, .packets > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding: .35rem 0; }
 .packets dd { font-family: ui-monospace, monospace; font-size: .95rem; }
+.panel { border-top: 1px solid var(--line); padding: 1.2rem 0; }
+.panel .muted { margin-top: .45rem; }
+form { margin-top: .85rem; }
+form label { display: block; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
+#comparison-result { margin-top: .7rem; font-size: .9rem; }
+#history { list-style: none; margin: .65rem 0 0; padding: 0; }
+#history li { display: grid; grid-template-columns: minmax(5rem, 1fr) 2fr; gap: .3rem 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 @media (max-width: 29rem) { .readings { grid-template-columns: 1fr; } }

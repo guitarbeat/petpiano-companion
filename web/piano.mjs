@@ -44,6 +44,16 @@ export function decode(packets) {
 
 const latestRead = new WeakMap();
 
+export function compareVolume(observations) {
+  if (new Set(observations.map(item => item.observed)).size < 2) return "more";
+  const firmware = observations.every(item => item.observed === item.firmwareVolume);
+  const upstream = observations.every(item => item.observed === item.upstreamVolume);
+  if (firmware && upstream) return "both";
+  if (firmware) return "firmware";
+  if (upstream) return "upstream";
+  return "neither";
+}
+
 export async function readPiano(gatt, onPhase, timeoutMs = 15_000) {
   const attempt = Symbol();
   latestRead.set(gatt, attempt);

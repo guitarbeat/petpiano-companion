@@ -12,6 +12,11 @@ read**. Select `PetPiano` in Chrome’s chooser. **Refresh** reads it again
 using the device selected for this tab. **View sample** opens the
 November 26 retail capture without a piano.
 
+After a live read, **Monitor** takes short reads every 30 seconds and
+stops on error or when the tab is hidden. The last 25 successful reads
+stay in the tab. **Export JSON** saves those reads and any recorded
+volume comparisons.
+
 The page uses the browser’s Bluetooth adapter and makes no characteristic
 writes. The HTTP server only serves local files. Loopback gives Chrome the
 secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).
