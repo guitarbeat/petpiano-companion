@@ -39,6 +39,7 @@ product came later. The open hardware files are summarized in
 ## Repo layout
 
 - `FIRMWARE.md` - image layout, evidence offsets, and analysis workflow.
+- `BEHAVIOR.md` - training, dispensing, schedules, and song playback traced from the binary.
 - `PROTOCOL.md` - everything known about the BLE protocol, and what is
   still unknown.
 - `hardware/BOM.md` - parts lists from the open hardware package.

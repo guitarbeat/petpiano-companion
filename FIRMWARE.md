@@ -5,6 +5,10 @@ It is an ESP32 application image. The version installed on the retail piano
 is still unknown. See the [hardware manifest](hardware/manifest.md) for
 the artifact hash and build metadata.
 
+The supplied binary is the source of truth for this investigation.
+[Behavior notes](BEHAVIOR.md) trace training, motor feedback, schedules,
+and audio. PetPianoHass and live retail reads provide comparison evidence.
+
 ```sh
 shasum -a 256 /Users/aaron/Desktop/PetPiano/Frmware/main.bin
 esptool image-info /Users/aaron/Desktop/PetPiano/Frmware/main.bin
@@ -70,10 +74,10 @@ rearrangement at `0x400dce29–0x400dce35` precedes the four-byte append at
 
 | UUID prefix | Read append / write dispatch | Layout in supplied image (inclusive bit ranges) |
 | --- | --- | --- |
-| 34 | `0x400dce42` / `0x400dd089` | Mode 0–1, melody assist 2, volume 3–5, max portions 6–13, count field 14–21, step 22–23, tutor level 24–26, meal flags 27–29, motor jam 30. Bit 31 has a manual-dispenser descriptor. The read-side count's meaning needs runtime confirmation. |
+| 34 | `0x400dce42` / `0x400dd089` | Mode 0–1, melody assist 2, volume 3–5, max portions 6–13, reward-due counter 14–21, step 22–23, tutor level 24–26, meal flags 27–29, motor jam 30. Bit 31 has a manual-dispenser descriptor. |
 | 35 | `0x400dceae` / `0x400dd0b9` | Birthday day 0–4, month 5–8, year field 9–14, custom song 15–16, three meal sizes 17–21, 22–26, 27–31. |
-| 36 | `0x400dcf19` / `0x400dd0ea` | Seconds 0–5, minutes 6–11, hour 12–15, PM 16, day 17–21, month 22–25, date field 26–31. Its calendar interpretation is pending. |
-| 37 | `0x400dd01a` / `0x400dd121` | Three seven-bit slots beginning at 0, 7, and 14. Each packs a two-bit quarter-hour code, a four-bit hour, and a PM bit. Read fields start at 21 and 28 with meanings still unresolved. The double-note descriptor uses bit 29. |
+| 36 | `0x400dcf19` / `0x400dd0ea` | Seconds 0–5, minutes 6–11, hour 12–15, PM 16, day 17–21, month 22–25, six-bit RTC year 26–31. |
+| 37 | `0x400dd01a` / `0x400dd121` | Three seven-bit slots beginning at 0, 7, and 14. Each packs a two-bit quarter-hour code, a four-bit hour, and a PM bit. Battery percentage 21–27, active-low power input state encoded as 1 when GPIO 4 is low at bit 28, double-note 29. |
 
 The 24-byte field records referenced by `0x400dbd88` name the settings
 and schedule fields. Instructions `0x400dbd1d` and `0x400dbd2a` extract
@@ -116,8 +120,8 @@ power, and portions are decoder predictions awaiting independent
 confirmation. To repeat, disconnect the official app, open the custom
 service in nRF Connect, and read 34–37. Compare volume and portions with
 the official app and wall power with the physical connection. The retail
-firmware version is unknown, so the [retail baseline](PROTOCOL.md) still
-uses PetPianoHass.
+firmware version is unknown. The [retail comparison](PROTOCOL.md) records
+the PetPianoHass interpretation separately.
 
 ## Tools
 

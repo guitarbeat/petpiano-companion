@@ -7,6 +7,7 @@ as every change.
 
 - `README.md` - project overview and status.
 - `FIRMWARE.md` - first-pass binary analysis and toolchain.
+- `BEHAVIOR.md` - firmware task and state-machine walkthrough.
 - `PROTOCOL.md` - BLE protocol findings and unknowns.
 - `hardware/BOM.md` - parts lists from the open hardware package.
 - `hardware/manifest.md` - original binary packages, hashes, provenance.
@@ -39,6 +40,9 @@ as every change.
 
 ## Decision log
 
+- 2026-11-26: Treat the hash-pinned `main.bin` as the source of truth
+  for firmware behavior. Preserve PetPianoHass and the retail read for
+  comparison. The installed retail build is a separate question.
 - 2026-11-26: Map the supplied image in Ghidra 12.2 with the checked-in
   script. Keep the Ghidra project and REA evidence outside Git. Record
   the retail read alongside the static map and keep their provenance.

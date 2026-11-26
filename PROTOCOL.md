@@ -1,7 +1,9 @@
 # Pet Piano BLE protocol
 
 Service discovery was captured on a retail unit on November 5, 2026.
-Payload interpretations below come from independent upstream work.
+The [binary-derived map](FIRMWARE.md#gatt-dispatch-and-payloads) is
+authoritative for the supplied `main.bin`. This page preserves the
+retail discovery and the independent PetPianoHass interpretation.
 
 ## Device
 
@@ -50,9 +52,9 @@ This is the control channel. Four characteristics, no descriptors:
 | 36 | `36333333-2222-2222-1111-111100000000` |
 | 37 | `37333333-2222-2222-1111-111100000000` |
 
-## Payload map
+## PetPianoHass comparison
 
-This is the retail baseline. The [supplied-image analysis and retail read](FIRMWARE.md)
+The [supplied-image analysis and retail read](FIRMWARE.md)
 corroborate the service UUIDs and four-byte reads. The supplied image places
 some settings and schedule fields differently, and its relationship to the
 installed retail firmware is unresolved.
@@ -63,8 +65,8 @@ by [Batareya16](https://github.com/batareya16). See the pinned
 and [decoder](https://github.com/batareya16/PetPianoHass/blob/e88ea01ad0fa349f9c0c0e9b3339986fab178977/custom_components/pet_piano/coordinator.py).
 The UUIDs match our retail capture. PetPianoHass decodes each value as a
 four-byte unsigned big-endian word, with bit 0 at the least significant
-end. Use the pinned PetPianoHass implementation as the baseline where
-it differs from older notes in this repo. Local validation is pending.
+end. Its field meanings below remain hypotheses for the retail unit
+until checked against its installed firmware or independent observations.
 
 | Characteristic | Candidate read fields (inclusive bit ranges) |
 | --- | --- |
@@ -74,7 +76,7 @@ it differs from older notes in this repo. Local validation is pending.
 | 37 · schedule | Three consecutive bytes, indexed from the least significant byte. Inside each byte: quarter-hour 0–1, hour 2–5, PM 6, slot flag 7. |
 
 Quarter-hour codes 0, 1, 2, and 3 represent :00, :15, :30, and :45.
-Follow the running upstream decoder for mode: Tutor when level is above
+The running upstream decoder reports Tutor when level is above
 zero, otherwise Concert when bits 0–1 of characteristic 34 equal 1,
 otherwise Normal. Treat the schedule slot flag as configured, as the
 decoder describes it. Upstream's proposed birthday fields overlap
