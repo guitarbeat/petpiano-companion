@@ -46,6 +46,21 @@
         </div>
       </dl>
 
+      <details open>
+        <summary>PetPianoHass readings</summary>
+        <p class="muted">Upstream interpretation of this snapshot. Field meanings on the retail piano are unverified.</p>
+        <dl id="upstream-readings" class="diagnostics"></dl>
+        <h3>Scheduled meals</h3>
+        <dl id="upstream-meals" class="diagnostics"></dl>
+        <div class="calibration">
+          <label for="grams-per-portion">Grams per portion</label>
+          <input id="grams-per-portion" type="number" min="0.1" max="500" step="any"
+            inputmode="decimal" placeholder="Optional" aria-describedby="grams-note">
+          <output id="grams-estimate" for="grams-per-portion" aria-live="polite"></output>
+          <p id="grams-note" class="muted">The estimate uses upstream “Portions Today.” In main.bin those bits count rewards due, so the estimate can differ from food delivered.</p>
+        </div>
+      </details>
+
       <details>
         <summary>Firmware status &amp; schedule</summary>
         <p class="muted">Decoded with the supplied main.bin layout. Your retail firmware version is unverified.</p>

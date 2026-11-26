@@ -33,12 +33,36 @@ export function decode(packets) {
   const clockValid = clock.month >= 1 && clock.month <= 12 &&
     clock.day >= 1 && clock.day <= daysInMonth[clock.month - 1] &&
     clock.hour >= 1 && clock.hour <= 12 && clock.minute < 60 && clock.second < 60;
+  const clockReading = clockValid ? clock : null;
+  const level = field(words[34], 24, 7);
+  const upstreamVolume = field(words[35], 3, 7);
 
   return {
-    clock: clockValid ? clock : null,
-    level: field(words[34], 24, 7),
+    clock: clockReading,
+    level,
     firmwareVolume: field(words[34], 3, 7),
-    upstreamVolume: field(words[35], 3, 7),
+    upstreamVolume,
+    // Comparison map from PetPianoHass e88ea01. The supplied binary uses a different layout.
+    upstream: {
+      clock: clockReading,
+      level,
+      volume: upstreamVolume,
+      mode: level > 0 ? "Tutor" : field(words[34], 0, 3) === 1 ? "Concert" : "Normal",
+      battery: Math.round(field(words[34], 8, 63) * 100 / 63),
+      portionsToday: field(words[34], 14, 255),
+      wallPower: Boolean(field(words[34], 23, 1)),
+      jammed: Boolean(field(words[34], 30, 1)),
+      melodyAssist: Boolean(field(words[35], 2, 1)),
+      maxPortions: field(words[35], 6, 255),
+      scheduleEnabled: Boolean(field(words[35], 31, 1)),
+      meals: [0, 1, 2].map(index => ({
+        enabled: Boolean(field(words[37], index * 8 + 7, 1)),
+        hour: field(words[37], index * 8 + 2, 15),
+        minute: field(words[37], index * 8, 3) * 15,
+        pm: Boolean(field(words[37], index * 8 + 6, 1)),
+        portions: index < 2 ? field(words[35], 17 + index * 5, 31) : null,
+      })),
+    },
     firmware: {
       mode: field(words[34], 0, 3),
       melodyAssist: Boolean(field(words[34], 2, 1)),
@@ -65,6 +89,11 @@ export function decode(packets) {
       rtcYear: field(words[36], 26, 63),
     },
   };
+}
+
+export function estimateGrams(portionsToday, gramsPerPortion) {
+  if (!Number.isFinite(gramsPerPortion) || gramsPerPortion < 0.1 || gramsPerPortion > 500) return null;
+  return Math.round(portionsToday * gramsPerPortion * 10) / 10;
 }
 
 const latestRead = new WeakMap();

@@ -1,4 +1,4 @@
-import { channels, compareVolume, decode, readPiano, sample, serviceUUID } from "./piano.mjs";
+import { channels, compareVolume, decode, estimateGrams, readPiano, sample, serviceUUID } from "./piano.mjs";
 
 const element = id => document.getElementById(id);
 const connect = element("connect");
@@ -6,6 +6,7 @@ const demo = element("demo");
 const status = element("status");
 const monitor = element("monitor");
 const observed = element("observed");
+const calibration = element("grams-per-portion");
 const history = [];
 const comparisons = new Map();
 let device;
@@ -15,9 +16,17 @@ let showingLive = false;
 let busy = false;
 let monitoring = false;
 let monitorTimer;
+let displayedUpstream;
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
+const yesNo = value => value ? "Yes" : "No";
+const onOff = value => value ? "On" : "Off";
+const formatDate = ({ month, day }) => `${monthName.format(new Date(Date.UTC(2000, month - 1)))} ${day}`;
+const formatTime = ({ hour, minute, second, pm }) => {
+  const seconds = second === undefined ? "" : `:${pad(second)}`;
+  return `${hour}:${pad(minute)}${seconds} ${pm ? "PM" : "AM"}`;
+};
 
 function renderRows(container, entries) {
   container.replaceChildren(...entries.map(([name, text]) => {
@@ -51,11 +60,48 @@ function renderFirmware(firmware) {
   renderRows(element("firmware-meals"), meals.map(({ enabled, hour, minute, pm, portions }, index) => {
     if (!enabled) return [`Meal ${index + 1}`, "Disabled"];
     const time = hour >= 1 && hour <= 12
-      ? `${hour}:${pad(minute)} ${pm ? "PM" : "AM"}`
+      ? formatTime({ hour, minute, pm })
       : `Invalid hour (${hour})`;
     return [`Meal ${index + 1}`, `${time} · ${portions} requested units`];
   }));
 }
+
+function renderGrams() {
+  if (!displayedUpstream) return;
+  const grams = estimateGrams(displayedUpstream.portionsToday, calibration.valueAsNumber);
+  element("grams-estimate").textContent = grams === null
+    ? calibration.value === "" ? "Estimate unavailable" : "Enter 0.1–500 g per portion"
+    : `Estimated grams: ${grams.toFixed(1)} g`;
+}
+
+function renderUpstream(upstream) {
+  displayedUpstream = upstream;
+  const { clock, battery, wallPower, jammed, mode, level, volume, portionsToday,
+    scheduleEnabled, maxPortions, melodyAssist, meals } = upstream;
+  renderRows(element("upstream-readings"), [
+    ["Mode", mode],
+    ["Tutor level", `${level} / 7`],
+    ["Volume", `${volume} / 7`],
+    ["Device time", clock ? `${formatTime(clock)} · ${formatDate(clock)}` : "Unavailable"],
+    ["Battery", `${battery}%`],
+    ["Wall power", yesNo(wallPower)],
+    ["Motor jam", yesNo(jammed)],
+    ["Schedule active", onOff(scheduleEnabled)],
+    ["Portions today (upstream count)", portionsToday],
+    ["Daily portion limit", maxPortions],
+    ["Melody assist", onOff(melodyAssist)],
+  ]);
+  renderRows(element("upstream-meals"), meals.map((meal, index) => {
+    const { enabled, hour, portions } = meal;
+    const slot = enabled
+      ? `Enabled · ${hour >= 1 && hour <= 12 ? formatTime(meal) : "Time unavailable"}`
+      : "Disabled";
+    return [`Meal ${index + 1}`, portions === null ? slot : `${slot} · Size: ${portions} portions`];
+  }));
+  renderGrams();
+}
+
+calibration.addEventListener("input", renderGrams);
 
 function render({ packets, values, capturedAt }, source) {
   const { clock, level, firmwareVolume, upstreamVolume } = values;
@@ -64,16 +110,17 @@ function render({ packets, values, capturedAt }, source) {
     ? `${source} · ${capturedAt.toLocaleTimeString()}`
     : source;
   element("clock").textContent = clock
-    ? `${clock.hour}:${pad(clock.minute)}:${pad(clock.second)} ${clock.pm ? "PM" : "AM"}`
+    ? formatTime(clock)
     : "Unavailable";
   element("clock-date").textContent = clock
-    ? `${monthName.format(new Date(Date.UTC(2000, clock.month - 1)))} ${clock.day}`
+    ? formatDate(clock)
     : "Clock packet has out-of-range fields.";
   element("level").textContent = String(level);
   element("volume-firmware").textContent = `${firmwareVolume} / 7`;
   element("volume-upstream").textContent = `${upstreamVolume} / 7`;
 
   renderFirmware(values.firmware);
+  renderUpstream(values.upstream);
   renderRows(element("packets"), channels.map(channel => [
     channel,
     Array.from(packets[channel], byte => byte.toString(16).padStart(2, "0")).join(" "),
@@ -219,12 +266,21 @@ element("comparison").addEventListener("submit", event => {
 });
 
 element("export").addEventListener("click", () => {
+  const calibrationValue = calibration.valueAsNumber;
+  const gramsPerPortion = estimateGrams(1, calibrationValue) === null ? null : calibrationValue;
   const snapshots = history.map(snapshot => ({
     ...snapshot,
     packets: Object.fromEntries(channels.map(channel => [channel, [...snapshot.packets[channel]]])),
+    values: {
+      ...snapshot.values,
+      upstream: {
+        ...snapshot.values.upstream,
+        estimatedGrams: estimateGrams(snapshot.values.upstream.portionsToday, gramsPerPortion),
+      },
+    },
   }));
   const url = URL.createObjectURL(new Blob([
-    JSON.stringify({ snapshots, comparisons: [...comparisons.values()] }, null, 2),
+    JSON.stringify({ snapshots, gramsPerPortion, comparisons: [...comparisons.values()] }, null, 2),
   ], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

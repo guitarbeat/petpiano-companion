@@ -38,7 +38,7 @@ button {
 }
 button.secondary { color: var(--accent); background: transparent; border-color: var(--line); }
 button:disabled { opacity: .55; cursor: default; }
-select {
+select, input[type="number"] {
   min-height: 2.75rem;
   border: 1px solid var(--line);
   border-radius: .4rem;
@@ -47,6 +47,10 @@ select {
   color: var(--ink);
   font: inherit;
 }
+.calibration { margin-top: .8rem; }
+.calibration label { display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 600; }
+.calibration input { width: 8rem; margin: 0 .45rem .25rem 0; }
+.calibration output { font-size: .9rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 #status { margin-top: .7rem; }
 #status, .muted, #snapshot-source { color: var(--muted); font-size: .9rem; }
