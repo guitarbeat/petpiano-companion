@@ -1,0 +1,22 @@
+# Pet Piano web prototype
+
+Run this from the repository root:
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory web
+```
+
+Open [localhost:8765](http://localhost:8765/) in Google Chrome on the Mac.
+Disconnect the official app, power on the piano, and choose **Connect &
+read**. Select `PetPiano` in Chrome’s chooser. **Refresh** reads it again
+using the device selected for this tab. **View sample** opens the
+November 26 retail capture without a piano.
+
+The page uses the browser’s Bluetooth adapter and makes no characteristic
+writes. The HTTP server only serves local files. Loopback gives Chrome the
+secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).
+
+Volume candidates are shown separately because the supplied firmware and
+PetPianoHass place the value in different characteristics. Compare live
+reads against two distinct settings in the official app and disconnect it
+before each read. See [firmware findings](../FIRMWARE.md).

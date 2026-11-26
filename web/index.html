@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pet Piano</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Bluetooth readout</p>
+      <h1>Pet Piano</h1>
+    </header>
+
+    <section aria-label="Connection" class="connection">
+      <div class="actions">
+        <button id="connect" type="button">Connect &amp; read</button>
+        <button id="demo" type="button" class="secondary">View sample</button>
+      </div>
+      <p id="status" role="status">Ready to read a nearby piano.</p>
+    </section>
+
+    <section id="snapshot" aria-labelledby="snapshot-heading" hidden>
+      <div class="section-heading">
+        <h2 id="snapshot-heading">Snapshot</h2>
+        <p id="snapshot-source"></p>
+      </div>
+      <dl class="readings">
+        <div>
+          <dt>Piano clock</dt>
+          <dd id="clock" class="reading"></dd>
+          <dd id="clock-date" class="muted"></dd>
+        </div>
+        <div>
+          <dt>Training level</dt>
+          <dd id="level" class="reading"></dd>
+        </div>
+      </dl>
+
+      <details>
+        <summary>Bluetooth diagnostics</summary>
+        <dl class="diagnostics">
+          <div><dt>Volume from main.bin · 34</dt><dd id="volume-firmware"></dd></div>
+          <div><dt>Volume from PetPianoHass · 35</dt><dd id="volume-upstream"></dd></div>
+        </dl>
+        <p class="muted">Volume layout is unverified on this piano.</p>
+        <dl id="packets" class="packets"></dl>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

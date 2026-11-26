@@ -1,0 +1,89 @@
+export const serviceUUID = "60462f12-9543-9999-12c8-58b459a2712d";
+export const channels = ["34", "35", "36", "37"];
+export const uuidFor = channel => channel + "333333-2222-2222-1111-111100000000";
+
+export const sample = {
+  34: [0x03, 0x40, 0x82, 0xa0],
+  35: [0x10, 0x85, 0x33, 0x27],
+  36: [0x6a, 0xf4, 0xbd, 0x2e],
+  37: [0x00, 0x1b, 0x38, 0x5c],
+};
+
+const field = (word, shift, mask) => (word >>> shift) & mask;
+
+export function decode(packets) {
+  const words = {};
+  for (const channel of channels) {
+    const bytes = packets[channel];
+    if (!bytes || bytes.length !== 4) {
+      throw new Error(`Characteristic ${channel} requires four bytes.`);
+    }
+    words[channel] = bytes.reduce((word, byte) => (word << 8) | byte, 0) >>> 0;
+  }
+
+  const clock = {
+    month: field(words[36], 22, 15),
+    day: field(words[36], 17, 31),
+    hour: field(words[36], 12, 15),
+    minute: field(words[36], 6, 63),
+    second: field(words[36], 0, 63),
+    pm: field(words[36], 16, 1) === 1,
+  };
+  const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const clockValid = clock.month >= 1 && clock.month <= 12 &&
+    clock.day >= 1 && clock.day <= daysInMonth[clock.month - 1] &&
+    clock.hour >= 1 && clock.hour <= 12 && clock.minute < 60 && clock.second < 60;
+
+  return {
+    clock: clockValid ? clock : null,
+    level: field(words[34], 24, 7),
+    firmwareVolume: field(words[34], 3, 7),
+    upstreamVolume: field(words[35], 3, 7),
+  };
+}
+
+const latestRead = new WeakMap();
+
+export async function readPiano(gatt, onPhase, timeoutMs = 15_000) {
+  const attempt = Symbol();
+  latestRead.set(gatt, attempt);
+  const disconnect = () => {
+    if (latestRead.get(gatt) === attempt && gatt.connected) gatt.disconnect();
+  };
+  let timeout;
+  let expired = false;
+  const deadline = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      expired = true;
+      reject(new Error("Read timed out. Keep the piano nearby and try again."));
+    }, timeoutMs);
+  });
+  const checkTimeout = () => {
+    if (expired) {
+      disconnect();
+      throw new Error("Read timed out.");
+    }
+  };
+  const read = async () => {
+    const server = await gatt.connect();
+    checkTimeout();
+    onPhase("Reading Bluetooth values…");
+    const service = await server.getPrimaryService(serviceUUID);
+    checkTimeout();
+    const packets = {};
+    for (const channel of channels) {
+      const characteristic = await service.getCharacteristic(uuidFor(channel));
+      checkTimeout();
+      const value = await characteristic.readValue();
+      checkTimeout();
+      packets[channel] = new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+    }
+    return { packets, values: decode(packets), capturedAt: new Date() };
+  };
+  try {
+    return await Promise.race([read(), deadline]);
+  } finally {
+    clearTimeout(timeout);
+    disconnect();
+  }
+}

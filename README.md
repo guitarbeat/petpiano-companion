@@ -38,6 +38,8 @@ product came later. The open hardware files are summarized in
 
 ## Repo layout
 
+- [Local web prototype](web/) - read-only Chrome interface for the piano.
+
 - `FIRMWARE.md` - image layout, evidence offsets, and analysis workflow.
 - `BEHAVIOR.md` - training, dispensing, schedules, and song playback traced from the binary.
 - `PROTOCOL.md` - everything known about the BLE protocol, and what is

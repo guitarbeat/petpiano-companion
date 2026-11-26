@@ -1,0 +1,50 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#f5f2e9, #191d19);
+  --ink: light-dark(#242b25, #ecf0e8);
+  --muted: light-dark(#546056, #b2bdb1);
+  --line: light-dark(#cbcfc1, #455047);
+  --accent: light-dark(#235640, #b6deba);
+  --on-accent: light-dark(#fffdf7, #172d20);
+  background: var(--surface);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100%, 46rem); margin: auto; padding: clamp(2rem, 8vw, 6rem) 1.5rem 3rem; }
+header { padding-bottom: 1.35rem; border-bottom: 1px solid var(--line); }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: 1.02; letter-spacing: -.055em; font-weight: 650; }
+h2 { font-size: 1rem; font-weight: 700; }
+.eyebrow { color: var(--accent); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .6rem; }
+.connection { padding: 1.45rem 0; }
+.actions, .section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
+.section-heading { justify-content: space-between; }
+button {
+  min-height: 2.75rem;
+  padding: .55rem .95rem;
+  border: 1px solid var(--accent);
+  border-radius: .4rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button.secondary { color: var(--accent); background: transparent; border-color: var(--line); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+#status { margin-top: .7rem; }
+#status, .muted, #snapshot-source { color: var(--muted); font-size: .9rem; }
+#snapshot { border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.readings { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1.25rem 0; }
+.reading { font-size: clamp(1.5rem, 5vw, 2.8rem); line-height: 1.2; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+dt { font-size: .9rem; font-weight: 600; }
+details { border-top: 1px solid var(--line); padding: .85rem 0; }
+summary { font-weight: 600; cursor: pointer; }
+.diagnostics, .packets { margin-top: .75rem; }
+.diagnostics > div, .packets > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding: .35rem 0; }
+.packets dd { font-family: ui-monospace, monospace; font-size: .95rem; }
+@media (max-width: 29rem) { .readings { grid-template-columns: 1fr; } }
