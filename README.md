@@ -1,7 +1,7 @@
 # Pet Piano Companion
 
-An independent project to build a personal iPhone companion for the Pet Piano
-using its stock Bluetooth LE interface.
+An independent investigation of the stock Pet Piano firmware, hardware,
+and Bluetooth LE interface. The findings can inform a companion app later.
 
 The Pet Piano is a miniature piano and treat dispenser for cats and dogs,
 made by Aaron Benitez (Aaron's Animals). The official companion app is called
@@ -15,9 +15,10 @@ with Pet Piano, Aaron's Animals, or Smart Solutions for Home.
 The first retail-unit capture identifies one custom BLE service and four
 characteristics. [PetPianoHass](https://github.com/batareya16/PetPianoHass)
 independently mapped their payloads. [PROTOCOL.md](PROTOCOL.md) records the
-upstream field map and the checks still needed on this unit. The first
-iPhone milestone is a read-only connection that displays volume, power,
-and portions dispensed today. App implementation is pending.
+upstream field map and the checks still needed on this unit.
+[FIRMWARE.md](FIRMWARE.md) records what the supplied ESP32 image confirms.
+The first milestone is to trace the GATT handlers and how they read or
+update device state.
 
 ## Hardware
 
@@ -36,6 +37,7 @@ product came later. The open hardware files are summarized in
 
 ## Repo layout
 
+- `FIRMWARE.md` - image layout, evidence offsets, and analysis workflow.
 - `PROTOCOL.md` - everything known about the BLE protocol, and what is
   still unknown.
 - `hardware/BOM.md` - parts lists from the open hardware package.

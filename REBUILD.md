@@ -6,6 +6,7 @@ as every change.
 ## Folder map
 
 - `README.md` - project overview and status.
+- `FIRMWARE.md` - first-pass binary analysis and toolchain.
 - `PROTOCOL.md` - BLE protocol findings and unknowns.
 - `hardware/BOM.md` - parts lists from the open hardware package.
 - `hardware/manifest.md` - original binary packages, hashes, provenance.
@@ -27,7 +28,8 @@ as every change.
 ## Setup sequence
 
 1. Clone `https://github.com/guitarbeat/petpiano-companion.git`.
-2. Read `README.md` and `PROTOCOL.md`.
+2. Read `README.md`, `FIRMWARE.md`, and `PROTOCOL.md`. Verify the
+   local firmware hash with the command in `FIRMWARE.md`.
 3. To keep exploring: close the official app, connect to `PetPiano`
    in nRF Connect, follow the capture steps in `PROTOCOL.md`, and add new
    logs under `captures/`.
@@ -37,6 +39,9 @@ as every change.
 
 ## Decision log
 
+- 2026-11-26: Prioritize understanding the supplied stock ESP32 firmware.
+  Use the retail BLE capture and PetPianoHass as independent evidence for
+  checking firmware findings. A companion app is a possible follow-on.
 - 2026-11-26: Adopt the name `petpiano-companion` as the project expands
   from protocol notes into a personal iPhone client. Prefer the pinned
   PetPianoHass implementation over conflicting historical notes. Validate
