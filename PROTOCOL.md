@@ -1,7 +1,7 @@
 # Pet Piano BLE protocol
 
-Everything known so far about how the Pet Piano talks over Bluetooth LE.
-Captured against a bought retail unit, November 5, 2026.
+Service discovery was captured on a retail unit on November 5, 2026.
+Payload interpretations below come from independent upstream work.
 
 ## Device
 
@@ -12,11 +12,11 @@ Captured against a bought retail unit, November 5, 2026.
 | Vendor | Espressif Inc. (OUI) |
 | Signal at capture | -58 dBm (strongest nearby) |
 | Transport | Bluetooth LE only |
-| Official app | Purrfect Pitch (iOS, by Aaron Benitez) |
+| Official app | Pet Piano (iOS, by Aaron Benitez) |
 
 The piano accepts one BLE connection at a time. While the official app is
 connected, the piano stops advertising and will not show up in a scanner.
-Force close the official app before scanning with nRF Connect.
+Disconnect the official app before scanning with nRF Connect.
 
 The official FAQ confirms the transport: the piano currently operates off
 of Bluetooth, with WiFi planned later for remote access and updates.
@@ -50,23 +50,50 @@ This is the control channel. Four characteristics, no descriptors:
 | 36 | `36333333-2222-2222-1111-111100000000` |
 | 37 | `37333333-2222-2222-1111-111100000000` |
 
-## Unknowns (in order of priority)
+## Payload map
 
-1. Properties of each of the four characteristics (Read, Write, Notify,
-   or a mix). Read them in nRF Connect.
-2. Current values of each characteristic.
-3. What the piano sends when a key is pressed. Enable notifications on
-   the Notify-capable characteristics, then press a key and record what
-   arrives.
-4. What the official app writes when changing a setting (Tutor mode,
-   daily portion limit, play times, melody assist, song selection).
-   Record the bytes for each action.
-5. Whether any characteristic needs pairing, bonding, or a write
-   handshake before it accepts commands.
+Source: PetPianoHass at commit `e88ea01ad0fa349f9c0c0e9b3339986fab178977`,
+by [Batareya16](https://github.com/batareya16). See the pinned
+[field definitions](https://github.com/batareya16/PetPianoHass/blob/e88ea01ad0fa349f9c0c0e9b3339986fab178977/custom_components/pet_piano/const.py)
+and [decoder](https://github.com/batareya16/PetPianoHass/blob/e88ea01ad0fa349f9c0c0e9b3339986fab178977/custom_components/pet_piano/coordinator.py).
+The UUIDs match our retail capture. PetPianoHass decodes each value as a
+four-byte unsigned big-endian word, with bit 0 at the least significant
+end. Use the pinned PetPianoHass implementation as the baseline where
+it differs from older notes in this repo. Local validation is pending.
+
+| Characteristic | Candidate read fields (inclusive bit ranges) |
+| --- | --- |
+| 34 · status | Battery 8–13 (scaled from 0–63), portions dispensed today 14–21, wall power 23, tutor level 24–26, motor jam 30 |
+| 35 · settings | Melody assist 2, volume 3–5 (0–7), daily portion limit 6–13, meal sizes 17–21 and 22–26, schedule enabled 31 |
+| 36 · clock | Second 0–5, minute 6–11, hour 12–15, PM 16, day 17–21, month 22–25 |
+| 37 · schedule | Three consecutive bytes, indexed from the least significant byte. Inside each byte: quarter-hour 0–1, hour 2–5, PM 6, slot flag 7. |
+
+Quarter-hour codes 0, 1, 2, and 3 represent :00, :15, :30, and :45.
+Follow the running upstream decoder for mode: Tutor when level is above
+zero, otherwise Concert when bits 0–1 of characteristic 34 equal 1,
+otherwise Normal. Treat the schedule slot flag as configured, as the
+decoder describes it. Upstream's proposed birthday fields overlap
+settings used by its decoder, so leave birthday decoding unresolved.
+Bits 26–28 of the clock have no assigned meaning in that decoder.
+
+Upstream uses short connect/read/disconnect sessions and keeps the last
+successful sample on failures. In an iPhone client, show when that sample
+was captured and mark it stale on failure. For settings writes, use a fresh
+read as the basis for preserving unrelated bits and read back the result.
+An ambiguous disconnect during manual dispensing needs physical
+confirmation before another dispense attempt.
+
+## Read-only validation
+
+Compare the captured volume, power source, portions today, and clock
+against the official app or the device's known state. Compare the raw
+schedule before and after changing one slot through the official app.
+Confirm the characteristic properties and any pairing requirements during
+these reads. Live key events and custom-song transfer remain open.
 
 ## How to capture
 
-1. Force close Purrfect Pitch.
+1. Disconnect and close the official Pet Piano app.
 2. Open nRF Connect, scan, connect to `PetPiano`.
 3. Expand service `60462F12-9543-9999-12C8-58B459A2712D`.
 4. For each of the four characteristics, note its properties and read

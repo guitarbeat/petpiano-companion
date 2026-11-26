@@ -1,6 +1,6 @@
 # REBUILD.md
 
-Living rebuild manual for the petpiano-ble repo. Updated in the same breath
+Living rebuild manual for the petpiano-companion repo. Updated in the same breath
 as every change.
 
 ## Folder map
@@ -17,20 +17,18 @@ as every change.
 ## External dependencies and accounts
 
 - GitHub account `guitarbeat` (Aaron Lorenzo Woods). Repo is public:
-  `github.com/guitarbeat/petpiano-ble`.
-- GitHub access is through Muse's GitHub connector (OAuth as guitarbeat,
-  plus the Muse GitHub App installation). No personal access tokens are
-  stored in this repo.
+  `github.com/guitarbeat/petpiano-companion`.
+- GitHub access uses the authenticated `gh` CLI and Git.
 - nRF Connect for Mobile (free, Nordic Semiconductor) for BLE exploration
   from iOS.
-- The Pet Piano hardware itself, plus the Purrfect Pitch app for
+- The Pet Piano hardware itself, plus the official Pet Piano app for
   ground-truth comparisons.
 
 ## Setup sequence
 
-1. Clone `https://github.com/guitarbeat/petpiano-ble.git`.
+1. Clone `https://github.com/guitarbeat/petpiano-companion.git`.
 2. Read `README.md` and `PROTOCOL.md`.
-3. To keep exploring: force close Purrfect Pitch, connect to `PetPiano`
+3. To keep exploring: close the official app, connect to `PetPiano`
    in nRF Connect, follow the capture steps in `PROTOCOL.md`, and add new
    logs under `captures/`.
 4. To publish updates: edit the files locally, then `git push` from
@@ -39,6 +37,10 @@ as every change.
 
 ## Decision log
 
+- 2026-11-26: Adopt the name `petpiano-companion` as the project expands
+  from protocol notes into a personal iPhone client. Prefer the pinned
+  PetPianoHass implementation over conflicting historical notes. Validate
+  the field map against the retail unit before implementing settings writes.
 - 2026-11-06: Binary packages are now IN the repo
   (`hardware/originals/`, commit e6db273), pushed with plain git. The
   earlier "binaries cannot be pushed" note was wrong in scope: only the
@@ -77,7 +79,8 @@ as every change.
 - Custom service `60462F12-9543-9999-12C8-58B459A2712D`, characteristics
   `34333333-...`, `35333333-...`, `36333333-...`, `37333333-...`
   (full UUIDs in `PROTOCOL.md`).
-- Original hardware files: `hardware/originals/` (local only).
+- Original hardware files: `hardware/originals/` (tracked). The enclosure
+  drawing and compiled image are cataloged in `hardware/manifest.md`.
 - No credentials are stored in this repo.
 
 ## Smoke test
@@ -88,6 +91,7 @@ is on the `main` branch.
 
 ## Known gaps
 
-- Characteristic properties and values are not yet captured.
+- Read properties and candidate payload interpretations need validation
+  on the retail test unit.
 - No key-press notification capture yet.
 - No mapping of official-app actions to bytes written.

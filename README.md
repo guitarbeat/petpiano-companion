@@ -1,30 +1,23 @@
-# petpiano-ble
+# Pet Piano Companion
 
-Reverse-engineering the Bluetooth LE protocol of the Pet Piano so its owners
-can build their own app for it.
+An independent project to build a personal iPhone companion for the Pet Piano
+using its stock Bluetooth LE interface.
 
 The Pet Piano is a miniature piano and treat dispenser for cats and dogs,
 made by Aaron Benitez (Aaron's Animals). The official companion app is called
-Purrfect Pitch. It works, but it is not good, so this project maps out how the
-piano talks over Bluetooth and documents everything needed to write a
-replacement app.
+Pet Piano in the App Store.
 
 This is an independent project by a Pet Piano owner. It is not affiliated
 with Pet Piano, Aaron's Animals, or Smart Solutions for Home.
 
 ## Status
 
-Early. As of November 6, 2026:
-
-- The piano was confirmed to talk over Bluetooth LE, not WiFi. The official
-  FAQ says the same: it runs on Bluetooth now, with WiFi planned later.
-- The piano advertises as `PetPiano`, MAC `D0:EF:76:ED:A6:16` (Espressif).
-- Two BLE services were found. One is the standard Alert Notification
-  Service. The other is a custom service with four characteristics. That
-  custom service is the control channel.
-- What each characteristic does is still unknown. See `PROTOCOL.md`.
-
-No one had published a protocol map for this device before this project.
+The first retail-unit capture identifies one custom BLE service and four
+characteristics. [PetPianoHass](https://github.com/batareya16/PetPianoHass)
+independently mapped their payloads. [PROTOCOL.md](PROTOCOL.md) records the
+upstream field map and the checks still needed on this unit. The first
+iPhone milestone is a read-only connection that displays volume, power,
+and portions dispensed today. App implementation is pending.
 
 ## Hardware
 
@@ -46,8 +39,8 @@ product came later. The open hardware files are summarized in
 - `PROTOCOL.md` - everything known about the BLE protocol, and what is
   still unknown.
 - `hardware/BOM.md` - parts lists from the open hardware package.
-- `hardware/manifest.md` - the original binary packages (Gerbers, 3D
-  models), with SHA-256 hashes and provenance.
+- `hardware/manifest.md` - original hardware packages and local firmware
+  evidence, with SHA-256 hashes and provenance.
 - `captures/` - raw logs from BLE exploration sessions.
 - `REBUILD.md` - how this repo is put together and how to rebuild it.
 
