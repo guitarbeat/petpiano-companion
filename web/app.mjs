@@ -19,6 +19,16 @@ let busy = false;
 let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
+const controlForms = {
+  volume: element("set-volume"),
+  training: element("set-training"),
+};
+const compareLink = element("control-layout").querySelector("a");
+
+function controlLayout() {
+  const layout = compareVolume([...comparisons.values()]);
+  return layout === "firmware" || layout === "upstream" ? layout : null;
+}
 
 function showView() {
   const hash = location.hash.slice(1);
@@ -178,6 +188,15 @@ function updateControls() {
   observed.disabled = !canCompare;
   element("record").disabled = !canCompare;
   element("export").disabled = history.length === 0;
+  const layout = controlLayout();
+  const canWrite = canCompare && Boolean(device && layout);
+  for (const form of Object.values(controlForms)) {
+    for (const input of form.elements) input.disabled = !canWrite;
+  }
+  const message = element("control-layout");
+  if (!layout) message.replaceChildren("Compare two live volume readings in ", compareLink, " to unlock controls.");
+  else if (!canWrite) message.textContent = "Take a fresh live reading with Monitor off to change settings.";
+  else message.textContent = layout === "firmware" ? "Volume matched main.bin (34)." : "Volume matched PetPianoHass (35).";
 }
 
 function updateHistory() {
@@ -222,7 +241,7 @@ demo.addEventListener("click", () => {
   status.textContent = "Showing a recorded read from the retail piano.";
 });
 
-async function refresh() {
+async function refresh(change) {
   if (busy) return;
   clearTimeout(monitorTimer);
   busy = true;
@@ -236,7 +255,7 @@ async function refresh() {
       });
     }
     status.textContent = "Connecting to PetPiano…";
-    const snapshot = await readPiano(device.gatt, phase => { status.textContent = phase; });
+    const snapshot = await readPiano(device.gatt, phase => { status.textContent = phase; }, undefined, change);
     if (device.id !== historyDevice) {
       historyDevice = device.id;
       history.length = 0;
@@ -248,13 +267,24 @@ async function refresh() {
     if (history.length > 25) history.pop();
     observed.value = "";
     render(lastLive, "Live read");
-    status.textContent = monitoring ? "Monitoring · next read in 30 seconds." : "Read complete. Bluetooth disconnected.";
+    const layout = controlLayout();
+    element("control-volume").value = String(layout === "upstream" ? snapshot.values.upstreamVolume : snapshot.values.firmwareVolume);
+    element("control-training").value = String(snapshot.values.level);
+    if (change) {
+      status.textContent = snapshot.settingVerified
+        ? "Setting confirmed by the piano."
+        : "The piano did not report the requested setting. Review the new reading before trying again.";
+    } else {
+      status.textContent = monitoring ? "Monitoring · next read in 30 seconds." : "Read complete. Bluetooth disconnected.";
+    }
   } catch (error) {
     device = undefined;
     showingLive = false;
     stopMonitoring();
     if (lastLive) render(lastLive, "Stale · last successful read");
-    status.textContent = errorMessage(error);
+    status.textContent = change
+      ? `Change unconfirmed. ${errorMessage(error)} Read the piano again before retrying.`
+      : errorMessage(error);
   } finally {
     busy = false;
     updateHistory();
@@ -262,7 +292,15 @@ async function refresh() {
   }
 }
 
-connect.addEventListener("click", refresh);
+connect.addEventListener("click", () => refresh());
+for (const [setting, form] of Object.entries(controlForms)) {
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const layout = controlLayout();
+    if (!layout || !device || !showingLive || monitoring || busy) return;
+    refresh({ layout, setting, value: Number(form.querySelector("select").value) });
+  });
+}
 monitor.addEventListener("click", () => {
   if (monitoring) {
     stopMonitoring();
@@ -290,6 +328,8 @@ element("comparison").addEventListener("submit", event => {
     firmwareVolume,
     upstreamVolume,
   });
+  const layout = controlLayout();
+  if (layout) element("control-volume").value = String(layout === "upstream" ? upstreamVolume : firmwareVolume);
   updateHistory();
 });
 

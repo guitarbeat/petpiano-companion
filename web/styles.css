@@ -75,6 +75,8 @@ summary { font-weight: 600; cursor: pointer; }
 .packets dd { font-family: ui-monospace, monospace; font-size: .95rem; }
 .panel { border-top: 1px solid var(--line); padding: 1.2rem 0; }
 .panel .muted { margin-top: .45rem; }
+.setting-controls { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.setting-controls > form { min-width: 0; }
 form { margin-top: .85rem; }
 form label { display: block; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
 #comparison-result { margin-top: .7rem; font-size: .9rem; }

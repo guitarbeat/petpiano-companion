@@ -10,6 +10,8 @@ export const sample = {
 };
 
 const field = (word, shift, mask) => (word >>> shift) & mask;
+const readWord = bytes => bytes.reduce((word, byte) => (word << 8) | byte, 0) >>> 0;
+const wordBytes = word => Uint8Array.of(word >>> 24, word >>> 16, word >>> 8, word);
 
 export function decode(packets) {
   const words = {};
@@ -18,7 +20,7 @@ export function decode(packets) {
     if (!bytes || bytes.length !== 4) {
       throw new Error(`Characteristic ${channel} requires four bytes.`);
     }
-    words[channel] = bytes.reduce((word, byte) => (word << 8) | byte, 0) >>> 0;
+    words[channel] = readWord(bytes);
   }
 
   const clock = {
@@ -108,7 +110,28 @@ export function compareVolume(observations) {
   return "neither";
 }
 
-export async function readPiano(gatt, onPhase, timeoutMs = 15_000) {
+export function settingChange(packets, layout, setting, value) {
+  if (layout !== "firmware" && layout !== "upstream") throw new Error("Resolve the Bluetooth layout first.");
+  if (!Number.isInteger(value) || value < 0 || value > 7 ||
+      (setting !== "volume" && setting !== "training")) throw new Error("Invalid setting.");
+  const channel = setting === "volume" && layout === "upstream" ? "35" : "34";
+  const word = readWord(packets[channel]);
+  if (channel === "34" && (word >>> 31)) {
+    throw new Error("The dispense flag is set. Wait for it to clear before changing settings.");
+  }
+  const updated = setting === "volume"
+    ? (word & ~(7 << 3)) | (value << 3)
+    : (word & ~((7 << 24) | 3)) | (value << 24);
+  const expected = updated >>> 0;
+  const mask = setting === "volume" ? 7 << 3 : (7 << 24) | 3;
+  return {
+    channel,
+    bytes: expected === word ? null : wordBytes(expected),
+    matches: actual => (readWord(actual[channel]) & mask) === (expected & mask),
+  };
+}
+
+export async function readPiano(gatt, onPhase, timeoutMs = 15_000, change) {
   const attempt = Symbol();
   latestRead.set(gatt, attempt);
   const disconnect = () => {
@@ -119,7 +142,7 @@ export async function readPiano(gatt, onPhase, timeoutMs = 15_000) {
   const deadline = new Promise((_, reject) => {
     timeout = setTimeout(() => {
       expired = true;
-      reject(new Error("Read timed out. Keep the piano nearby and try again."));
+      reject(new Error("Bluetooth operation timed out."));
     }, timeoutMs);
   });
   const checkTimeout = () => {
@@ -134,15 +157,45 @@ export async function readPiano(gatt, onPhase, timeoutMs = 15_000) {
     onPhase("Reading Bluetooth values…");
     const service = await server.getPrimaryService(serviceUUID);
     checkTimeout();
-    const packets = {};
+    const characteristics = {};
     for (const channel of channels) {
-      const characteristic = await service.getCharacteristic(uuidFor(channel));
+      characteristics[channel] = await service.getCharacteristic(uuidFor(channel));
       checkTimeout();
-      const value = await characteristic.readValue();
-      checkTimeout();
-      packets[channel] = new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
     }
-    return { packets, values: decode(packets), capturedAt: new Date() };
+    async function snapshot() {
+      const packets = {};
+      for (const channel of channels) {
+        const value = await characteristics[channel].readValue();
+        checkTimeout();
+        packets[channel] = new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+      }
+      return { packets, values: decode(packets), capturedAt: new Date() };
+    }
+    // Read the write target immediately before editing the packed word.
+    if (!change) return snapshot();
+    const { layout, setting, value } = change;
+    const channel = setting === "volume" && layout === "upstream" ? "35" : "34";
+    const characteristic = characteristics[channel];
+    const current = await characteristic.readValue();
+    checkTimeout();
+    if (current.byteLength !== 4) throw new Error(`Characteristic ${channel} requires four bytes.`);
+    const packet = new Uint8Array(current.buffer, current.byteOffset, current.byteLength);
+    const command = settingChange({ [channel]: packet }, layout, setting, value);
+    let writeError;
+    if (command.bytes) {
+      if (!characteristic.properties.write) throw new Error(`Characteristic ${channel} does not offer writes with response.`);
+      onPhase("Writing setting and checking readback…");
+      try {
+        await characteristic.writeValueWithResponse(command.bytes);
+      } catch (error) {
+        writeError = error;
+      }
+      checkTimeout();
+    }
+    const result = await snapshot();
+    const settingVerified = command.matches(result.packets);
+    if (!settingVerified && writeError) throw writeError;
+    return { ...result, settingVerified };
   };
   try {
     return await Promise.race([read(), deadline]);

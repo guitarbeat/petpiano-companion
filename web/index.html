@@ -56,6 +56,36 @@
         </div>
       </dl>
 
+      <section class="panel" aria-labelledby="controls-heading">
+        <h2 id="controls-heading">Piano controls</h2>
+        <p id="control-layout" class="muted">Compare two live volume readings in <a href="#activity">Activity</a> to unlock controls.</p>
+        <div class="setting-controls">
+          <form id="set-volume">
+            <label for="control-volume">Volume</label>
+            <div class="actions">
+              <select id="control-volume" disabled>
+                <option>0</option><option>1</option><option>2</option><option>3</option>
+                <option>4</option><option>5</option><option>6</option><option>7</option>
+              </select>
+              <button type="submit" class="secondary" disabled>Set volume</button>
+            </div>
+          </form>
+          <form id="set-training">
+            <label for="control-training">Training mode</label>
+            <div class="actions">
+              <select id="control-training" disabled>
+                <option value="0">Normal · tutor off</option>
+                <option value="1">Tutor · level 1</option><option value="2">Tutor · level 2</option>
+                <option value="3">Tutor · level 3</option><option value="4">Tutor · level 4</option>
+                <option value="5">Tutor · level 5</option><option value="6">Tutor · level 6</option>
+                <option value="7">Tutor · level 7</option>
+              </select>
+              <button type="submit" class="secondary" disabled>Set mode</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
       <details open>
         <summary>PetPianoHass readings</summary>
         <p class="muted">Upstream interpretation of this snapshot. Field meanings on the retail piano are unverified.</p>

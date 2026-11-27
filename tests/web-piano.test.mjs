@@ -1,8 +1,49 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decode, estimateGrams, sample } from "../web/piano.mjs";
+import { decode, estimateGrams, readPiano, sample, settingChange } from "../web/piano.mjs";
 
 const bytes = word => [word >>> 24, (word >>> 16) & 255, (word >>> 8) & 255, word & 255];
+
+test("setting commands target only the selected packed field", () => {
+  const volume = settingChange(sample, "upstream", "volume", 6);
+  assert.equal(volume.channel, "35");
+  assert.deepEqual([...volume.bytes], [0x10, 0x85, 0x33, 0x37]);
+  assert.equal(settingChange(sample, "firmware", "volume", 6).channel, "34");
+  assert.equal(settingChange(sample, "firmware", "volume", 4).bytes, null);
+  const training = settingChange({ ...sample, 34: [3, 64, 130, 161] }, "firmware", "training", 5);
+  assert.equal(training.channel, "34");
+  assert.deepEqual([...training.bytes], [5, 64, 130, 160]);
+  assert.equal(training.matches({ 34: [5, 64, 130, 161] }), false);
+  assert.throws(() => settingChange({ 34: [0x83, 64, 130, 160] }, "firmware", "training", 5), /dispense flag/);
+  assert.throws(() => settingChange(sample, "both", "volume", 6), /Resolve/);
+});
+
+test("settings are read back from the piano and an ignored write is not verified", async () => {
+  const calls = [];
+  const gatt = {
+    async connect() { this.connected = true; return this; },
+    disconnect() { this.connected = false; },
+    async getPrimaryService() { return this; },
+    async getCharacteristic(uuid) {
+      const channel = uuid.slice(0, 2);
+      return {
+        properties: { write: true },
+        async readValue() {
+          calls.push(`read ${channel}`);
+          return new DataView(Uint8Array.from(sample[channel]).buffer);
+        },
+        async writeValueWithResponse(payload) {
+          calls.push(`write ${channel} ${Array.from(payload).join(",")}`);
+        },
+      };
+    },
+  };
+  const result = await readPiano(gatt, () => {}, 1000, { layout: "upstream", setting: "volume", value: 6 });
+  assert.equal(result.settingVerified, false);
+  assert.equal(result.values.upstreamVolume, 4);
+  assert.deepEqual(calls, ["read 35", "write 35 16,133,51,55", "read 34", "read 35", "read 36", "read 37"]);
+  assert.equal(gatt.connected, false);
+});
 
 test("retail capture preserves the two interpretations", () => {
   const { upstream, firmware } = decode(sample);

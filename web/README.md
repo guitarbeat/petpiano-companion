@@ -38,11 +38,18 @@ The supplied build reaches custom playback when melody assist is enabled
 and `custom_song` is 1. Check the retail unit's settings before copying
 any files to its card.
 
-The page uses the browser’s Bluetooth adapter and makes no characteristic
-writes. The HTTP server only serves local files. Loopback gives Chrome the
+The page uses the browser’s Bluetooth adapter. The HTTP server only
+serves local files. Loopback gives Chrome the
 secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).
 
 Volume candidates are shown separately because the supplied firmware and
 PetPianoHass place the value in different characteristics. Compare live
 reads against two distinct settings in the official app and disconnect it
 before each read. See [firmware findings](../FIRMWARE.md).
+
+When exactly one layout matches the comparisons, **Piano controls** unlock
+in Overview. Choose a volume or Normal/Tutor level with Monitor off. Each
+change reads the target characteristic just before writing, waits for an
+acknowledgement, and checks the requested value in a fresh read. After an
+unconfirmed change, take a fresh read before trying again. Comparisons
+belong to the selected device and last for the current tab session.
