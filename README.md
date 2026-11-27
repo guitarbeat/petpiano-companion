@@ -1,6 +1,6 @@
 # Pet Piano Companion
 
-A local web companion for the Pet Piano, with an independent investigation
+A local web and command-line companion for the Pet Piano, with an independent investigation
 of its stock firmware, hardware, and Bluetooth LE interface.
 
 The Pet Piano is a miniature piano and treat dispenser for cats and dogs,
@@ -40,6 +40,7 @@ product came later. The open hardware files are summarized in
 ## Repo layout
 
 - [Local web app](web/) - Chrome interface for reading and changing piano settings.
+- [macOS CLI](cli/) - terminal commands for the same settings, reads, and song files.
 
 - `FIRMWARE.md` - image layout, evidence offsets, and analysis workflow.
 - `BEHAVIOR.md` - training, dispensing, schedules, and song playback traced from the binary.

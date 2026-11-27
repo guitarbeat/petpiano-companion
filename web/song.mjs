@@ -1,4 +1,4 @@
-import { maxNotes, readSong, sampleIDs, writeSong } from "./song-format.mjs";
+import { maxNotes, previewSequence, readSong, sampleBank, sampleIDs, writeSong } from "./song-format.mjs";
 
 const element = id => document.getElementById(id);
 const picker = element("note-picker");
@@ -134,17 +134,13 @@ audio.addEventListener("ended", () => {
 
 element("load-audio").addEventListener("click", () => audioInput.click());
 audioInput.addEventListener("change", () => {
-  const candidates = new Map();
-  for (const file of audioInput.files) {
-    const match = /^raw_(\d+)\.wav$/i.exec(file.name);
-    const note = match ? Number(match[1]) : 0;
-    if (!sampleIDs.includes(note)) continue;
-    if (candidates.has(note)) {
-      audioStatus.textContent = "Choose a single volume folder inside RAW.";
-      audioInput.value = "";
-      return;
-    }
-    candidates.set(note, file);
+  let candidates;
+  try {
+    candidates = sampleBank(audioInput.files, file => file.name);
+  } catch (error) {
+    audioStatus.textContent = error.message;
+    audioInput.value = "";
+    return;
   }
   stopPreview();
   bank = candidates;
@@ -160,12 +156,12 @@ play.addEventListener("click", () => {
     render();
     return;
   }
-  const missing = [...new Set(notes)].filter(note => !bank.has(note));
-  if (missing.length) {
-    audioStatus.textContent = `This folder is missing samples ${missing.join(", ")}.`;
+  try {
+    playing = previewSequence(notes, bank);
+  } catch (error) {
+    audioStatus.textContent = error.message;
     return;
   }
-  playing = notes.map(note => bank.get(note));
   audioStatus.textContent = "Playing sequence…";
   nextSample();
   render();

@@ -1,4 +1,8 @@
 export const serviceUUID = "60462f12-9543-9999-12c8-58b459a2712d";
+export const writeLayout = "firmware";
+export const monitorIntervalMs = 30_000;
+export const historyLimit = 25;
+export const readingsSchemaVersion = 1;
 export const channels = ["34", "35", "36", "37"];
 export const uuidFor = channel => channel + "333333-2222-2222-1111-111100000000";
 
@@ -96,6 +100,22 @@ export function decode(packets) {
 export function estimateGrams(portionsToday, gramsPerPortion) {
   if (!Number.isFinite(gramsPerPortion) || gramsPerPortion < 0.1 || gramsPerPortion > 500) return null;
   return Math.round(portionsToday * gramsPerPortion * 10) / 10;
+}
+
+export function exportReadings(history, calibration) {
+  const gramsPerPortion = estimateGrams(1, calibration) === null ? null : calibration;
+  const snapshots = history.map(snapshot => ({
+    ...snapshot,
+    packets: Object.fromEntries(channels.map(channel => [channel, [...snapshot.packets[channel]]])),
+    values: {
+      ...snapshot.values,
+      upstream: {
+        ...snapshot.values.upstream,
+        estimatedGrams: estimateGrams(snapshot.values.upstream.portionsToday, gramsPerPortion),
+      },
+    },
+  }));
+  return JSON.stringify({ schemaVersion: readingsSchemaVersion, snapshots, gramsPerPortion }, null, 2);
 }
 
 const latestRead = new WeakMap();

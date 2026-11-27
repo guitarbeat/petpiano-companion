@@ -1,4 +1,5 @@
-import { channels, decode, estimateGrams, readPiano, sample, serviceUUID, settingField } from "./piano.mjs";
+import { channels, decode, estimateGrams, exportReadings, historyLimit, monitorIntervalMs, readPiano, sample, serviceUUID } from "./piano.mjs";
+import { mealCount, mealSettings, settings, settingChangeRequest } from "./settings.mjs";
 
 const element = id => document.getElementById(id);
 const connect = element("connect");
@@ -7,7 +8,6 @@ const status = element("status");
 const monitor = element("monitor");
 const calibration = element("grams-per-portion");
 const history = [];
-const writeLayout = "firmware";
 let device;
 let historyDevice;
 let lastLive;
@@ -16,7 +16,7 @@ let busy = false;
 let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
-const settings = [];
+const settingControls = [];
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -28,75 +28,55 @@ const formatTime = ({ hour, minute, second, pm }) => {
   return `${hour}:${pad(minute)}${seconds} ${pm ? "PM" : "AM"}`;
 };
 
-function registerSetting(form, setting, options = {}) {
-  const input = form.querySelector("select, input");
-  const { index } = options;
-  settings.push({ form, input, setting, index });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!canWrite() || !form.reportValidity()) return;
-    const selected = input.type === "time" ? input.value : Number(input.value);
-    const value = index === undefined ? selected : { index, input: selected };
-    try {
-      settingField(writeLayout, setting, value);
-    } catch (error) {
-      status.textContent = error.message;
-      return;
-    }
-    refresh({ layout: writeLayout, setting, value });
-  });
-}
-
-function addSetting(parent, labelText, setting, options = {}) {
+function addSetting(parent, setting, definition, index) {
+  const labelText = index === undefined ? definition.label : `Meal ${index + 1} ${definition.label}`;
   const form = document.createElement("form");
   const label = document.createElement("label");
   label.textContent = labelText;
-  const input = document.createElement(options.choices ? "select" : "input");
-  input.id = `setting-${setting}-${options.index ?? "global"}`;
+  const input = document.createElement(definition.choices ? "select" : "input");
+  input.id = `setting-${setting}-${index ?? "global"}`;
   label.htmlFor = input.id;
   input.required = true;
-  if (options.choices) {
-    for (const [value, label] of options.choices) input.add(new Option(label, value));
+  if (definition.choices) {
+    for (const item of definition.choices) input.add(new Option(item.label, item.value));
   } else {
-    input.type = options.type ?? "number";
-    input.step = input.type === "time" ? "900" : "1";
-    if (options.max !== undefined) {
-      input.min = "0";
-      input.max = String(options.max);
-    }
+    input.type = definition.type ?? "number";
+    if (definition.step !== undefined) input.step = String(definition.step);
+    if (definition.min !== undefined) input.min = String(definition.min);
+    if (definition.max !== undefined) input.max = String(definition.max);
   }
   const save = document.createElement("button");
   save.type = "submit";
   save.className = "secondary";
-  save.textContent = `Save ${labelText.toLowerCase()}`;
+  save.textContent = definition.button ?? `Save ${labelText.toLowerCase()}`;
   const actions = document.createElement("div");
   actions.className = "actions";
   actions.append(input, save);
   form.append(label, actions);
   parent.append(form);
-  registerSetting(form, setting, options);
+  settingControls.push({ form, input, setting, index });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!canWrite() || !form.reportValidity()) return;
+    try {
+      refresh(settingChangeRequest(setting, input.value, { index }));
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
 }
 
-registerSetting(element("set-volume"), "volume");
-registerSetting(element("set-training"), "training");
-const toggleChoices = [[0, "Off"], [1, "On"]];
-const extras = element("extra-settings");
-addSetting(extras, "Melody assist", "melody", { choices: toggleChoices });
-addSetting(extras, "Daily portion limit", "limit", { max: 255 });
-addSetting(extras, "Double note", "doubleNote", { choices: toggleChoices });
-addSetting(extras, "Song selection", "songMode", {
-  choices: [[1, "Custom song"], [2, "Random library"]],
-});
+for (const [setting, definition] of Object.entries(settings)) {
+  addSetting(element(definition.button ? "primary-settings" : "extra-settings"), setting, definition);
+}
 const schedule = element("schedule-settings");
-for (let index = 0; index < 3; index++) {
+for (let index = 0; index < mealCount; index++) {
   const title = document.createElement("h3");
   title.textContent = `Meal ${index + 1}`;
   const row = document.createElement("div");
   row.className = "setting-controls";
   schedule.append(title, row);
-  addSetting(row, title.textContent + " state", "mealEnabled", { index, choices: [[0, "Disabled"], [1, "Enabled"]] });
-  addSetting(row, title.textContent + " time", "mealTime", { index, type: "time" });
-  addSetting(row, title.textContent + " size", "mealSize", { index, max: 31 });
+  for (const [setting, definition] of Object.entries(mealSettings)) addSetting(row, setting, definition, index);
 }
 
 function populateSettings(values) {
@@ -109,7 +89,7 @@ function populateSettings(values) {
     doubleNote: Number(fields.doubleNote),
     songMode: fields.songMode,
   };
-  for (const { input, setting, index } of settings) {
+  for (const { input, setting, index } of settingControls) {
     if (index === undefined) {
       input.value = String(selected[setting]);
       continue;
@@ -253,7 +233,7 @@ function updateControls() {
   monitor.setAttribute("aria-pressed", String(monitoring));
   element("export").disabled = history.length === 0;
   const writable = canWrite();
-  for (const { form } of settings) {
+  for (const { form } of settingControls) {
     for (const input of form.elements) input.disabled = !writable;
   }
   element("control-read-required").hidden = writable;
@@ -311,7 +291,7 @@ async function refresh(change) {
     lastLive = snapshot;
     showingLive = true;
     history.unshift(snapshot);
-    if (history.length > 25) history.pop();
+    if (history.length > historyLimit) history.pop();
     render(lastLive, "Live read");
     populateSettings(snapshot.values);
     if (change) {
@@ -332,7 +312,7 @@ async function refresh(change) {
   } finally {
     busy = false;
     updateHistory();
-    if (monitoring && !document.hidden) monitorTimer = setTimeout(refresh, 30_000);
+    if (monitoring && !document.hidden) monitorTimer = setTimeout(refresh, monitorIntervalMs);
   }
 }
 
@@ -355,21 +335,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 element("export").addEventListener("click", () => {
-  const calibrationValue = calibration.valueAsNumber;
-  const gramsPerPortion = estimateGrams(1, calibrationValue) === null ? null : calibrationValue;
-  const snapshots = history.map(snapshot => ({
-    ...snapshot,
-    packets: Object.fromEntries(channels.map(channel => [channel, [...snapshot.packets[channel]]])),
-    values: {
-      ...snapshot.values,
-      upstream: {
-        ...snapshot.values.upstream,
-        estimatedGrams: estimateGrams(snapshot.values.upstream.portionsToday, gramsPerPortion),
-      },
-    },
-  }));
   const url = URL.createObjectURL(new Blob([
-    JSON.stringify({ snapshots, gramsPerPortion }, null, 2),
+    exportReadings(history, calibration.valueAsNumber),
   ], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

@@ -41,6 +41,10 @@ The page uses the browser’s Bluetooth adapter. The HTTP server only
 serves local files. Loopback gives Chrome the
 secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).
 
+The [macOS CLI](../cli/) shares the web app's settings logic, decoders,
+JSON export format, and `cs.pp` song format. Both clients read settings
+from the piano. Stop Monitor before switching clients to free Bluetooth.
+
 **Piano controls** are available after a live read with Monitor off.
 They use the `main.bin` fields verified on the project's retail piano.
 Each change reads the target characteristic before writing, waits for a
@@ -63,11 +67,14 @@ From the repository root:
 ```sh
 npm ci
 npm test
+npm run test:python
 npx playwright install chromium
 npm run test:browser
 ```
 
 Use `PET_PIANO_TEST_CHROME=1 npm run test:browser` to run the same suite
 with an installed Google Chrome instead. Tests start a separate loopback
-server and simulate Bluetooth. They exercise the firmware controls after reconnection,
-write feedback, keyboard access, and axe accessibility checks.
+server and simulate Bluetooth. They compare web and CLI writes and readback
+for each setting, and cover reconnection, write feedback, keyboard access,
+and axe accessibility checks. GitHub Actions runs the suites on pushes and
+pull requests.

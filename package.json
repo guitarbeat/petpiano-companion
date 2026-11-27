@@ -2,7 +2,10 @@
   "name": "pet-piano-companion",
   "private": true,
   "scripts": {
-    "test": "node --test tests/web-piano.test.mjs",
+    "piano": "node cli/petpiano.mjs",
+    "cli:build": "sh cli/build.sh",
+    "test": "node --test tests/*.test.mjs",
+    "test:python": "python3 -m unittest discover -s tests",
     "test:browser": "playwright test"
   },
   "devDependencies": {
