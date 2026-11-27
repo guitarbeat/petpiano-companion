@@ -12,8 +12,8 @@
   <main>
     <header>
       <h1>Pet Piano</h1>
-      <nav aria-label="Tools">
-        <a href="#overview" aria-current="page">Overview</a>
+      <nav aria-label="On this page">
+        <a href="#overview">Overview</a>
         <a href="#song">Custom song</a>
         <a href="#activity">Activity</a>
       </nav>
@@ -28,7 +28,7 @@
       <p id="status" role="status">Ready to read a nearby piano.</p>
     </section>
 
-    <div id="overview" data-view>
+    <div id="overview">
     <section id="empty-overview" class="empty-state" aria-labelledby="empty-heading">
       <h2 id="empty-heading">Read your piano</h2>
       <p>Connect to see its clock, training level, and schedule. You can also explore a recorded sample.</p>
@@ -58,7 +58,23 @@
 
       <section class="panel" aria-labelledby="controls-heading">
         <h2 id="controls-heading">Piano controls</h2>
-        <p id="control-layout" class="muted">Compare two live volume readings in <a href="#activity">Activity</a> to unlock controls.</p>
+        <p id="control-layout" class="muted">Verify the Bluetooth layout to unlock settings changes.</p>
+        <details id="layout-check" open>
+          <summary>Verify layout using volume</summary>
+          <p class="muted">Record the official app’s volume for a live read. Then set a different volume in the official app, disconnect it, and refresh here before recording again.</p>
+          <form id="comparison">
+            <label for="observed">Volume in official app</label>
+            <div class="actions">
+              <select id="observed" disabled required>
+                <option value="">Choose 0–7</option>
+                <option>0</option><option>1</option><option>2</option><option>3</option>
+                <option>4</option><option>5</option><option>6</option><option>7</option>
+              </select>
+              <button id="record" type="submit" class="secondary" disabled>Record comparison</button>
+            </div>
+          </form>
+          <p id="comparison-result" role="status">Connect and read the piano to start.</p>
+        </details>
         <div class="setting-controls">
           <form id="set-volume">
             <label for="control-volume">Volume</label>
@@ -130,7 +146,7 @@
     </section>
     </div>
 
-    <section id="song" data-view hidden class="panel" aria-labelledby="song-heading">
+    <section id="song" class="panel" aria-labelledby="song-heading">
       <div class="section-heading">
         <h2 id="song-heading">Custom song</h2>
         <output id="song-count" aria-live="polite"></output>
@@ -162,7 +178,7 @@
       </details>
     </section>
 
-    <div id="activity" data-view hidden>
+    <div id="activity">
     <section class="panel" aria-labelledby="history-heading">
       <div class="section-heading">
         <h2 id="history-heading">Live read history</h2>
@@ -171,23 +187,6 @@
       <p id="history-hint" class="muted">Live reads are kept in this tab. Monitor reads every 30 seconds while the tab is visible.</p>
       <p id="empty-history" class="empty-state">Live readings will appear here after you connect.</p>
       <ol id="history" aria-describedby="history-hint"></ol>
-    </section>
-
-    <section class="panel" aria-labelledby="volume-heading">
-      <h2 id="volume-heading">Check the volume layout</h2>
-      <p class="muted">Set a volume in the official app, disconnect it, then take a fresh read here. Compare two different settings to see which Bluetooth field follows the volume.</p>
-      <form id="comparison">
-        <label for="observed">Volume in official app</label>
-        <div class="actions">
-          <select id="observed" disabled required>
-            <option value="">Choose 0–7</option>
-            <option>0</option><option>1</option><option>2</option><option>3</option>
-            <option>4</option><option>5</option><option>6</option><option>7</option>
-          </select>
-          <button id="record" type="submit" class="secondary" disabled>Record comparison</button>
-        </div>
-      </form>
-      <p id="comparison-result" role="status">A fresh live reading is required.</p>
     </section>
 
     </div>

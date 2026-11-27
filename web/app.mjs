@@ -7,8 +7,6 @@ const status = element("status");
 const monitor = element("monitor");
 const observed = element("observed");
 const calibration = element("grams-per-portion");
-const views = [...document.querySelectorAll("[data-view]")];
-const navigation = [...document.querySelectorAll("nav a")];
 const history = [];
 const comparisons = new Map();
 let device;
@@ -20,26 +18,11 @@ let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
 const settings = [];
-const compareLink = element("control-layout").querySelector("a");
 
 function controlLayout() {
   const layout = compareVolume([...comparisons.values()]);
   return layout === "firmware" || layout === "upstream" ? layout : null;
 }
-
-function showView() {
-  const hash = location.hash.slice(1);
-  const selected = hash === "history-heading" ? "activity" :
-    views.some(view => view.id === hash) ? hash : "overview";
-  for (const view of views) view.hidden = view.id !== selected;
-  for (const link of navigation) {
-    if (link.hash === `#${selected}`) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-}
-
-window.addEventListener("hashchange", showView);
-showView();
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -292,9 +275,10 @@ function updateControls() {
     for (const input of form.elements) input.disabled = !canWrite || !available;
   }
   const message = element("control-layout");
-  if (!layout) message.replaceChildren("Compare two live volume readings in ", compareLink, " to unlock controls.");
+  if (!layout) message.textContent = "Verify the Bluetooth layout to unlock settings changes.";
   else if (!canWrite) message.textContent = "Take a fresh live reading with Monitor off to change settings.";
   else message.textContent = layout === "firmware" ? "Volume matched main.bin (34)." : "Volume matched PetPianoHass (35).";
+  updateComparisonStatus();
 }
 
 function updateHistory() {
@@ -311,6 +295,10 @@ function updateHistory() {
     return row;
   }));
 
+  updateControls();
+}
+
+function updateComparisonStatus() {
   const messages = {
     more: "Record reads at two different volume settings.",
     both: "Both fields match. These readings don’t distinguish the layouts.",
@@ -321,8 +309,9 @@ function updateHistory() {
   const count = comparisons.size;
   element("comparison-result").textContent = count
     ? `${count} recorded · ${messages[compareVolume([...comparisons.values()])]}`
-    : "A fresh live reading is required.";
-  updateControls();
+    : showingLive && !monitoring
+      ? `Ready to record. This read shows ${lastLive.values.firmwareVolume} (main.bin) and ${lastLive.values.upstreamVolume} (PetPianoHass).`
+      : monitoring ? "Stop Monitor before recording a comparison." : "Take a fresh live read to record a comparison.";
 }
 
 function stopMonitoring() {
@@ -335,7 +324,6 @@ demo.addEventListener("click", () => {
   showingLive = false;
   stopMonitoring();
   render({ packets: sample, values: decode(sample) }, "Recorded sample · Nov 26, 2026");
-  location.hash = "overview";
   status.textContent = "Showing a recorded read from the retail piano.";
 });
 

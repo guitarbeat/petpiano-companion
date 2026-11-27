@@ -17,8 +17,8 @@ stops on error or when the tab is hidden. The last 25 successful reads
 stay in the tab. **Export JSON** saves those reads and any recorded
 volume comparisons.
 
-**Overview** shows the latest reading. **Activity** holds live history,
-export, and volume comparison. **Custom song** opens the SD card editor.
+The top links jump to the Overview, Custom song editor, and Activity
+history on the same page. Volume comparison sits under Piano controls.
 
 **Firmware status & schedule** shows the fields decoded using
 `main.bin`, including the reward-due counter, battery estimate, and

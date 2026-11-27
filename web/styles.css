@@ -23,8 +23,7 @@ h2 { font-size: 1.18rem; font-weight: 700; letter-spacing: -.02em; }
 h3 { margin: 1rem 0 0; font-size: .95rem; }
 nav { display: flex; flex-wrap: wrap; gap: 0 .25rem; }
 nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-weight: 600; text-decoration: none; padding: .45rem .7rem; border-bottom: 2px solid transparent; }
-nav a:hover, nav a[aria-current="page"] { color: var(--accent); }
-nav a[aria-current="page"] { border-color: var(--accent); }
+nav a:hover { color: var(--accent); border-color: var(--accent); }
 .connection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; padding: 1.15rem 0; }
 .actions, .section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
 .section-heading { justify-content: space-between; }
@@ -95,6 +94,4 @@ form label { display: block; margin-bottom: .35rem; font-weight: 600; font-size:
 }
 @media (prefers-reduced-motion: no-preference) {
   button, nav a { transition: filter .15s, color .15s, border-color .15s; }
-  [data-view]:not([hidden]) { animation: reveal .18s ease-out; }
-  @keyframes reveal { from { opacity: 0; transform: translateY(3px); } }
 }
