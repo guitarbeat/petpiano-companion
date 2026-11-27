@@ -36,5 +36,6 @@ jobs:
         with:
           node-version: 22
       - run: npm run cli:build
+      - run: swift test --package-path ios --disable-xctest
       - run: npm test
       - run: npm run test:python

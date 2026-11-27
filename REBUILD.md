@@ -16,6 +16,7 @@ as every change.
 - `captures/` - raw BLE session logs.
 - `web/` - local browser app and the shared protocol and settings catalog.
 - `cli/` and `petpiano.py` - macOS Bluetooth bridge, CLI, and Python wrapper.
+- `ios/` - Swift protocol prototype, tested with `swift test --package-path ios --disable-xctest`.
 - `.github/workflows/tests.yml` - Linux tests and macOS bridge build.
 - `LICENSE` - MIT.
 

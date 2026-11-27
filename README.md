@@ -69,6 +69,7 @@ product came later. The open hardware files are summarized in
 
 - [Local web app](web/) - Chrome interface for reading and changing piano settings.
 - [macOS CLI](cli/) - terminal commands for the same settings, reads, and song files.
+- [Swift protocol prototype](ios/) - a read-only packet decoder and read state for a future iOS client.
 
 - `FIRMWARE.md` - image layout, evidence offsets, and analysis workflow.
 - `BEHAVIOR.md` - training, dispensing, schedules, and song playback traced from the binary.
