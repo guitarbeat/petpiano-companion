@@ -18,6 +18,35 @@ test("setting commands target only the selected packed field", () => {
   assert.throws(() => settingChange(sample, "both", "volume", 6), /Resolve/);
 });
 
+test("schedule writes preserve neighboring slots and flags in both layouts", () => {
+  for (const [layout, stride] of [["firmware", 7], ["upstream", 8]]) {
+    const original = 0xfef0e0df;
+    const change = settingChange({ 37: bytes(original) }, layout, "mealTime", { index: 1, input: "00:45" });
+    assert.equal(change.channel, "37");
+    assert.deepEqual([...change.bytes], bytes((original & ~(127 << stride)) | (51 << stride)));
+    assert.equal(change.matches({ 37: change.bytes }), true);
+    assert.throws(() => settingChange(sample, layout, "mealTime", { index: 1, input: "12:05" }), /15/);
+  }
+  assert.equal(settingChange(sample, "firmware", "mealEnabled", { index: 1, input: 1 }).channel, "34");
+  assert.equal(settingChange(sample, "upstream", "mealEnabled", { index: 1, input: 1 }).channel, "37");
+});
+
+test("music, limit, Concert mode, and layout-specific writes", () => {
+  for (const [layout, settingsChannel] of [["firmware", "34"], ["upstream", "35"]]) {
+    assert.equal(settingChange(sample, layout, "melody", 1).channel, settingsChannel);
+    const limit = settingChange(sample, layout, "limit", 20);
+    assert.equal(limit.channel, settingsChannel);
+    assert.equal((limit.bytes[2] << 2 | limit.bytes[3] >>> 6) & 255, 20);
+    assert.deepEqual([...settingChange(sample, layout, "training", 8).bytes], [0, 64, 130, 161]);
+    assert.throws(() => settingChange(sample, layout, "limit", 256), /Invalid/);
+  }
+  assert.equal(settingChange(sample, "firmware", "songMode", 1).channel, "35");
+  assert.equal(settingChange(sample, "firmware", "doubleNote", 1).channel, "37");
+  assert.equal(settingChange(sample, "upstream", "schedule", 1).channel, "35");
+  assert.equal(settingChange(sample, "firmware", "mealSize", { index: 2, input: 31 }).channel, "35");
+  assert.throws(() => settingChange(sample, "upstream", "mealSize", { index: 2, input: 1 }), /unavailable/);
+});
+
 test("settings are read back from the piano and an ignored write is not verified", async () => {
   const calls = [];
   const gatt = {

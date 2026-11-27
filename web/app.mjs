@@ -1,4 +1,4 @@
-import { channels, compareVolume, decode, estimateGrams, readPiano, sample, serviceUUID } from "./piano.mjs";
+import { channels, compareVolume, decode, estimateGrams, readPiano, sample, serviceUUID, settingField } from "./piano.mjs";
 
 const element = id => document.getElementById(id);
 const connect = element("connect");
@@ -19,10 +19,7 @@ let busy = false;
 let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
-const controlForms = {
-  volume: element("set-volume"),
-  training: element("set-training"),
-};
+const settings = [];
 const compareLink = element("control-layout").querySelector("a");
 
 function controlLayout() {
@@ -53,6 +50,105 @@ const formatTime = ({ hour, minute, second, pm }) => {
   const seconds = second === undefined ? "" : `:${pad(second)}`;
   return `${hour}:${pad(minute)}${seconds} ${pm ? "PM" : "AM"}`;
 };
+
+function registerSetting(form, setting, options = {}) {
+  const input = form.querySelector("select, input");
+  const { index, firmwareOnly = false, upstreamOnly = false } = options;
+  settings.push({ form, input, setting, index, firmwareOnly, upstreamOnly });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const layout = controlLayout();
+    if (!layout || !device || !showingLive || monitoring || busy || !form.reportValidity()) return;
+    const selected = input.type === "time" ? input.value : Number(input.value);
+    const value = index === undefined ? selected : { index, input: selected };
+    try {
+      settingField(layout, setting, value);
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    refresh({ layout, setting, value });
+  });
+}
+
+function addSetting(parent, labelText, setting, options = {}) {
+  const form = document.createElement("form");
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  const input = document.createElement(options.choices ? "select" : "input");
+  input.id = `setting-${setting}-${options.index ?? "global"}`;
+  label.htmlFor = input.id;
+  input.required = true;
+  if (options.choices) {
+    for (const [value, label] of options.choices) input.add(new Option(label, value));
+  } else {
+    input.type = options.type ?? "number";
+    input.step = input.type === "time" ? "900" : "1";
+    if (options.max !== undefined) {
+      input.min = "0";
+      input.max = String(options.max);
+    }
+  }
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.className = "secondary";
+  save.textContent = `Save ${labelText.toLowerCase()}`;
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  actions.append(input, save);
+  form.append(label, actions);
+  parent.append(form);
+  registerSetting(form, setting, options);
+}
+
+registerSetting(element("set-volume"), "volume");
+registerSetting(element("set-training"), "training");
+const toggleChoices = [[0, "Off"], [1, "On"]];
+const extras = element("extra-settings");
+addSetting(extras, "Melody assist", "melody", { choices: toggleChoices });
+addSetting(extras, "Daily portion limit", "limit", { max: 255 });
+addSetting(extras, "Double note", "doubleNote", { choices: toggleChoices, firmwareOnly: true });
+addSetting(extras, "Song selection", "songMode", {
+  choices: [[1, "Custom song"], [2, "Random library"]], firmwareOnly: true,
+});
+const schedule = element("schedule-settings");
+addSetting(schedule, "Schedule", "schedule", { choices: toggleChoices, upstreamOnly: true });
+for (let index = 0; index < 3; index++) {
+  const title = document.createElement("h3");
+  title.textContent = `Meal ${index + 1}`;
+  const row = document.createElement("div");
+  row.className = "setting-controls";
+  schedule.append(title, row);
+  addSetting(row, title.textContent + " state", "mealEnabled", { index, choices: [[0, "Disabled"], [1, "Enabled"]] });
+  addSetting(row, title.textContent + " time", "mealTime", { index, type: "time" });
+  addSetting(row, title.textContent + " size", "mealSize", { index, max: 31, firmwareOnly: index === 2 });
+}
+
+function populateSettings(values) {
+  const upstream = controlLayout() === "upstream";
+  const fields = upstream ? values.upstream : values.firmware;
+  const selected = {
+    volume: upstream ? values.upstreamVolume : values.firmwareVolume,
+    training: fields.mode === "Concert" || fields.mode === 1 ? 8 : values.level,
+    melody: Number(fields.melodyAssist),
+    limit: fields.maxPortions,
+    doubleNote: Number(values.firmware.doubleNote),
+    songMode: values.firmware.songMode,
+    schedule: Number(values.upstream.scheduleEnabled),
+  };
+  for (const { input, setting, index } of settings) {
+    if (index === undefined) {
+      input.value = String(selected[setting]);
+      continue;
+    }
+    const meal = fields.meals[index];
+    if (setting === "mealEnabled") input.value = String(Number(meal.enabled));
+    else if (setting === "mealSize") input.value = meal.portions ?? "";
+    else input.value = meal.hour >= 1 && meal.hour <= 12
+      ? `${pad(meal.hour % 12 + (meal.pm ? 12 : 0))}:${pad(meal.minute)}`
+      : "";
+  }
+}
 
 function renderRows(container, entries) {
   container.replaceChildren(...entries.map(([name, text]) => {
@@ -190,8 +286,10 @@ function updateControls() {
   element("export").disabled = history.length === 0;
   const layout = controlLayout();
   const canWrite = canCompare && Boolean(device && layout);
-  for (const form of Object.values(controlForms)) {
-    for (const input of form.elements) input.disabled = !canWrite;
+  for (const { form, firmwareOnly, upstreamOnly } of settings) {
+    const available = (!firmwareOnly || layout === "firmware") && (!upstreamOnly || layout === "upstream");
+    form.hidden = !available;
+    for (const input of form.elements) input.disabled = !canWrite || !available;
   }
   const message = element("control-layout");
   if (!layout) message.replaceChildren("Compare two live volume readings in ", compareLink, " to unlock controls.");
@@ -207,8 +305,8 @@ function updateHistory() {
     time.dateTime = snapshot.capturedAt.toISOString();
     time.textContent = snapshot.capturedAt.toLocaleTimeString();
     const reading = document.createElement("span");
-    const { level, firmwareVolume, upstreamVolume } = snapshot.values;
-    reading.textContent = `Level ${level} · Volume 34: ${firmwareVolume}, 35: ${upstreamVolume}`;
+    const { level, firmware, upstream, firmwareVolume, upstreamVolume } = snapshot.values;
+    reading.textContent = `Level ${level} · Rewards due (main.bin): ${firmware.rewardDue} · ${upstream.mode} (PetPianoHass) · Volume 34: ${firmwareVolume}, 35: ${upstreamVolume}`;
     row.append(time, reading);
     return row;
   }));
@@ -267,9 +365,7 @@ async function refresh(change) {
     if (history.length > 25) history.pop();
     observed.value = "";
     render(lastLive, "Live read");
-    const layout = controlLayout();
-    element("control-volume").value = String(layout === "upstream" ? snapshot.values.upstreamVolume : snapshot.values.firmwareVolume);
-    element("control-training").value = String(snapshot.values.level);
+    populateSettings(snapshot.values);
     if (change) {
       status.textContent = snapshot.settingVerified
         ? "Setting confirmed by the piano."
@@ -293,14 +389,6 @@ async function refresh(change) {
 }
 
 connect.addEventListener("click", () => refresh());
-for (const [setting, form] of Object.entries(controlForms)) {
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    const layout = controlLayout();
-    if (!layout || !device || !showingLive || monitoring || busy) return;
-    refresh({ layout, setting, value: Number(form.querySelector("select").value) });
-  });
-}
 monitor.addEventListener("click", () => {
   if (monitoring) {
     stopMonitoring();
@@ -328,8 +416,7 @@ element("comparison").addEventListener("submit", event => {
     firmwareVolume,
     upstreamVolume,
   });
-  const layout = controlLayout();
-  if (layout) element("control-volume").value = String(layout === "upstream" ? upstreamVolume : firmwareVolume);
+  populateSettings(lastLive.values);
   updateHistory();
 });
 

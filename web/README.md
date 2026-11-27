@@ -53,3 +53,17 @@ change reads the target characteristic just before writing, waits for an
 acknowledgement, and checks the requested value in a fresh read. After an
 unconfirmed change, take a fresh read before trying again. Comparisons
 belong to the selected device and last for the current tab session.
+
+The [official settings guide](https://thepetpiano.com/pages/piano-settings)
+also describes Concert, melody assist, portion control, recording, and
+AutoFeeder. The web app exposes Concert, melody assist, daily portion
+limit, and up to three independently editable meal slots. Layout-specific
+controls include the upstream schedule switch and the supplied-image
+double-note and song-selection fields. The upstream map supplies sizes
+for meals 1 and 2, while the supplied image exposes all three.
+
+The song editor works with the SD card format. Entering the piano's
+hardware recording mode from the browser still needs protocol evidence.
+Activity shows browser-observed progress snapshots for the current tab
+and exports them as JSON. The retail hardware write paths still need
+verification before relying on schedules for unattended feeding.

@@ -110,20 +110,58 @@ export function compareVolume(observations) {
   return "neither";
 }
 
-export function settingChange(packets, layout, setting, value) {
+export function settingField(layout, setting, value) {
   if (layout !== "firmware" && layout !== "upstream") throw new Error("Resolve the Bluetooth layout first.");
-  if (!Number.isInteger(value) || value < 0 || value > 7 ||
-      (setting !== "volume" && setting !== "training")) throw new Error("Invalid setting.");
-  const channel = setting === "volume" && layout === "upstream" ? "35" : "34";
+  const firmware = layout === "firmware";
+  const field = (channel, shift, max, input = value) => {
+    if (!Number.isInteger(input) || input < 0 || input > max) throw new Error("Invalid setting value.");
+    return { channel, mask: max << shift, bits: input << shift };
+  };
+  switch (setting) {
+    case "volume": return field(firmware ? "34" : "35", 3, 7);
+    case "training":
+      if (value === 8) return { channel: "34", mask: (7 << 24) | 3, bits: 1 };
+      return { ...field("34", 24, 7), mask: (7 << 24) | 3 };
+    case "melody": return field(firmware ? "34" : "35", 2, 1);
+    case "limit": return field(firmware ? "34" : "35", 6, 255);
+    case "doubleNote":
+      if (firmware) return field("37", 29, 1);
+      break;
+    case "songMode":
+      if (firmware && (value === 1 || value === 2)) return field("35", 15, 3);
+      break;
+    case "schedule":
+      if (!firmware) return field("35", 31, 1);
+      break;
+    case "mealEnabled":
+    case "mealTime":
+    case "mealSize": {
+      const { index, input } = value;
+      if (!Number.isInteger(index) || index < 0 || index > 2) break;
+      if (setting === "mealEnabled") return firmware
+        ? field("34", 27 + index, 1, input)
+        : field("37", index * 8 + 7, 1, input);
+      if (setting === "mealSize") {
+        if (firmware || index < 2) return field("35", 17 + index * 5, 31, input);
+        break;
+      }
+      const match = /^(\d{2}):(00|15|30|45)$/.exec(input);
+      if (!match || Number(match[1]) > 23) throw new Error("Choose a time at :00, :15, :30, or :45.");
+      const hour = Number(match[1]);
+      return field("37", index * (firmware ? 7 : 8), 127,
+        Number(match[2]) / 15 | ((hour % 12 || 12) << 2) | ((hour >= 12 ? 1 : 0) << 6));
+    }
+  }
+  throw new Error("This setting is unavailable for the selected Bluetooth layout.");
+}
+
+export function settingChange(packets, layout, setting, value) {
+  const { channel, mask, bits } = settingField(layout, setting, value);
   const word = readWord(packets[channel]);
   if (channel === "34" && (word >>> 31)) {
     throw new Error("The dispense flag is set. Wait for it to clear before changing settings.");
   }
-  const updated = setting === "volume"
-    ? (word & ~(7 << 3)) | (value << 3)
-    : (word & ~((7 << 24) | 3)) | (value << 24);
-  const expected = updated >>> 0;
-  const mask = setting === "volume" ? 7 << 3 : (7 << 24) | 3;
+  const expected = ((word & ~mask) | bits) >>> 0;
   return {
     channel,
     bytes: expected === word ? null : wordBytes(expected),
@@ -174,7 +212,7 @@ export async function readPiano(gatt, onPhase, timeoutMs = 15_000, change) {
     // Read the write target immediately before editing the packed word.
     if (!change) return snapshot();
     const { layout, setting, value } = change;
-    const channel = setting === "volume" && layout === "upstream" ? "35" : "34";
+    const { channel } = settingField(layout, setting, value);
     const characteristic = characteristics[channel];
     const current = await characteristic.readValue();
     checkTimeout();
