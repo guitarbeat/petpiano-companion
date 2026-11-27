@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
-import { readFile, readdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs, promisify } from "node:util";
@@ -34,6 +34,18 @@ function integer(value, label) {
     throw new Error(`Enter an integer for ${label}.`);
   }
   return Number(value);
+}
+
+async function saveReadings(file, json) {
+  const output = resolve(file);
+  const directory = await mkdtemp(join(dirname(output), ".petpiano-export-"));
+  try {
+    const temporary = join(directory, "readings.json");
+    await writeFile(temporary, json, { mode: 0o600 });
+    await rename(temporary, output);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 async function song([action, file, ...args], stdout) {
@@ -92,7 +104,7 @@ export async function runCli(args, {
   const save = async snapshot => {
     history.unshift(snapshot);
     if (history.length > historyLimit) history.pop();
-    if (values.output) await writeFile(values.output, exportReadings(history, calibration) + "\n");
+    if (values.output) await saveReadings(values.output, exportReadings(history, calibration) + "\n");
     else stdout.write(exportReadings([snapshot], calibration) + "\n");
   };
   if (command === "sample") return save({ packets: sample, values: decode(sample) });

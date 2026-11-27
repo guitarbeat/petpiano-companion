@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -14,10 +14,9 @@ import { decode, exportReadings, readPiano, sample, serviceUUID, uuidFor, writeL
 
 const cli = fileURLToPath(new URL("../cli/petpiano.mjs", import.meta.url));
 const run = (...args) => promisify(execFile)(process.execPath, [cli, ...args]);
+const device = "3b4d3427-f8ec-4568-ba2e-2b4b77016623";
 
-test("the native transport reads, writes, and verifies on one connection", async () => {
-  const packets = structuredClone(sample);
-  const commands = [];
+function mockBridge(onRequest) {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
   child.stdin = new PassThrough();
@@ -25,19 +24,27 @@ test("the native transport reads, writes, and verifies on one connection", async
   const input = createInterface({ input: child.stdin });
   input.on("line", line => {
     const command = JSON.parse(line);
-    commands.push(command);
-    const channel = command.uuid?.slice(0, 2);
-    if (command.op === "read") reply({ bytes: packets[channel] });
-    if (command.op === "write") {
-      packets[channel] = command.bytes;
-      reply({ ok: true });
-    }
+    onRequest(command, reply);
     if (command.op === "disconnect") {
       child.stdout.end();
       child.emit("close", 0);
     }
   });
-  const device = "3b4d3427-f8ec-4568-ba2e-2b4b77016623";
+  return { child, reply };
+}
+
+test("the native transport reads, writes, and verifies on one connection", async () => {
+  const packets = structuredClone(sample);
+  const commands = [];
+  const { child, reply } = mockBridge((command, respond) => {
+    commands.push(command);
+    const channel = command.uuid?.slice(0, 2);
+    if (command.op === "read") respond({ bytes: packets[channel] });
+    if (command.op === "write") {
+      packets[channel] = command.bytes;
+      respond({ ok: true });
+    }
+  });
   const gatt = new NativeGatt(device, (_, args) => {
     assert.deepEqual(args, [serviceUUID, ...["34", "35", "36", "37"].map(uuidFor), device]);
     queueMicrotask(() => reply({ device, writable: [uuidFor("34")] }));
@@ -55,6 +62,26 @@ test("the native transport reads, writes, and verifies on one connection", async
   assert.equal(commands.at(-1).op, "disconnect");
 });
 
+test("the native transport rejects another device and out-of-range packet bytes", async () => {
+  const wrongDevice = mockBridge(() => {});
+  const gatt = new NativeGatt(device, () => {
+    queueMicrotask(() => wrongDevice.reply({ device: "another-piano", writable: [] }));
+    return wrongDevice.child;
+  });
+  await assert.rejects(gatt.connect(), /unexpected device information/);
+  assert.equal(gatt.connected, false);
+
+  const malformed = mockBridge((command, respond) => {
+    if (command.op === "read") respond({ bytes: [3, 64, 130, 416] });
+  });
+  const malformedGatt = new NativeGatt(device, () => {
+    queueMicrotask(() => malformed.reply({ device, writable: [uuidFor("34")] }));
+    return malformed.child;
+  });
+  await assert.rejects(readPiano(malformedGatt, () => {}, 1000), /invalid piano reading/);
+  assert.equal(malformedGatt.connected, false);
+});
+
 test("CLI sample uses the shared export and validates settings before connecting", async () => {
   const { stdout } = await run("sample", "--grams-per-portion", "2");
   assert.equal(stdout.trim(), exportReadings([{ packets: sample, values: decode(sample) }], 2));
@@ -70,4 +97,15 @@ test("CLI writes and reads the web editor's song format", async t => {
   assert.equal(await readFile(file, "utf8"), "1\n18\n1\n");
   assert.deepEqual(JSON.parse((await run("song", "read", file)).stdout), [1, 18, 1]);
   await assert.rejects(run("song", "write", file, "2"), /EEXIST/);
+});
+
+test("CLI exports replace a complete JSON file and clean up after a failed replacement", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "petpiano-test-"));
+  t.after(() => rm(directory, { recursive: true }));
+  const file = join(directory, "readings.json");
+  await run("sample", "--output", file);
+  await run("sample", "--output", file, "--grams-per-portion", "2");
+  assert.equal(JSON.parse(await readFile(file, "utf8")).gramsPerPortion, 2);
+  await assert.rejects(run("sample", "--output", directory), /rename/);
+  assert.deepEqual(await readdir(directory), ["readings.json"]);
 });

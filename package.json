@@ -1,12 +1,17 @@
 {
   "name": "pet-piano-companion",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
+    "start": "python3 -m http.server 8765 --bind 127.0.0.1 --directory web",
     "piano": "node cli/petpiano.mjs",
     "cli:build": "sh cli/build.sh",
     "test": "node --test tests/*.test.mjs",
     "test:python": "python3 -m unittest discover -s tests",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "check": "npm test && npm run test:python && npm run test:browser"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

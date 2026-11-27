@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL,
     channel: process.env.PET_PIANO_TEST_CHROME ? "chrome" : undefined,
+    trace: "retain-on-failure",
   },
   webServer: {
     command: `python3 -m http.server ${port} --bind 127.0.0.1 --directory web`,

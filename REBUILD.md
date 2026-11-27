@@ -14,6 +14,9 @@ as every change.
 - `hardware/originals/` - the original binary packages (Gerbers, 3D
   models, BOM PDFs), tracked in git.
 - `captures/` - raw BLE session logs.
+- `web/` - local browser app and the shared protocol and settings catalog.
+- `cli/` and `petpiano.py` - macOS Bluetooth bridge, CLI, and Python wrapper.
+- `.github/workflows/tests.yml` - Linux tests and macOS bridge build.
 - `LICENSE` - MIT.
 
 ## External dependencies and accounts
@@ -34,12 +37,18 @@ as every change.
 3. To keep exploring: close the official app, connect to `PetPiano`
    in nRF Connect, follow the capture steps in `PROTOCOL.md`, and add new
    logs under `captures/`.
-4. To publish updates: edit the files locally, then `git push` from
-   this folder (see the push note below). Plain git handles binary
-   files fine; only the GitHub `push_files` tool is text-only.
+4. To run the app, use the loopback command in README.md. On macOS,
+   `npm run cli:build` recreates the native bridge in `.petpiano-build/`.
+   The browser uses Web Bluetooth and the bridge uses CoreBluetooth.
+5. Before publishing, run `npm ci`, `npm run cli:build` on macOS,
+   `npx playwright install chromium`, and `npm run check`. After
+   pushing, verify the GitHub Actions results for the pushed commit.
 
 ## Decision log
 
+- 2026-11-27: Keep the browser and native Bluetooth transports behind
+  the shared JavaScript settings and protocol code. Python uses the
+  CLI's versioned JSON so the wire layout has one implementation.
 - 2026-11-26: Treat the hash-pinned `main.bin` as the source of truth
   for firmware behavior. Preserve PetPianoHass and the retail read for
   comparison. The installed retail build is a separate question.
@@ -103,7 +112,9 @@ is on the `main` branch.
 
 ## Known gaps
 
-- Read properties and candidate payload interpretations need validation
-  on the retail test unit.
+- The project's retail unit confirmed the settings listed in PROTOCOL.md.
+  The installed firmware version, scheduled dispensing, on-piano playback,
+  and live Concert mode remain open.
 - No key-press notification capture yet.
-- No mapping of official-app actions to bytes written.
+- Official-app volume changes were cross-checked against characteristic
+  34. Other official-app actions have yet to be mapped directly.

@@ -10,6 +10,24 @@ Pet Piano in the App Store.
 This is an independent project by a Pet Piano owner. It is not affiliated
 with Pet Piano, Aaron's Animals, or Smart Solutions for Home.
 
+## Quick start
+
+Use Python 3.10 or later. Start the web app with Python alone:
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory web
+```
+
+If Node.js is installed, `npm start` runs the same command. Open the
+[local app](http://127.0.0.1:8765/) in Chrome on your Mac. Select
+**View sample** to explore, or disconnect the official iPhone app before
+choosing **Connect & read**. Press Ctrl+C in the server terminal to quit.
+
+The CLI and Python wrapper also require Node.js 22.12 or later and the
+macOS Command Line Tools. Build the Bluetooth bridge with
+`npm run cli:build`, then run `npm run piano -- read`. See the
+[CLI setup and Python examples](cli/).
+
 ## Status
 
 The first retail-unit capture identifies one custom BLE service and four
@@ -21,6 +39,16 @@ All four characteristics resolve to one firmware callback. A retail read
 confirmed the four-byte responses. The web app uses the supplied
 `main.bin` layout for controls after live testing on the project's retail
 unit. It also shows the PetPianoHass interpretation in diagnostics.
+
+The supported write layout is the one checked on the project's retail
+piano. See the [hardware verification notes](PROTOCOL.md#retail-control-verification)
+for the controls exercised on that unit. Scheduled dispensing, on-piano
+audio playback, and Concert mode remain outside live verification.
+
+For development, run `npm ci`, `npx playwright install chromium`, then
+`npm run check`. The check covers Node, Python, browser accessibility,
+and browser-to-CLI compatibility with simulated Bluetooth. CI also
+compiles the native bridge on macOS.
 
 ## Hardware
 

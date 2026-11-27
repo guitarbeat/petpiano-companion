@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { channels, serviceUUID, uuidFor } from "../web/piano.mjs";
 
 const executable = fileURLToPath(new URL("../.petpiano-build/petpiano-ble", import.meta.url));
+const expectedCharacteristics = new Set(channels.map(uuidFor));
 
 export class NativeGatt {
   constructor(device, launch = spawn) {
@@ -13,6 +14,7 @@ export class NativeGatt {
   }
 
   async connect() {
+    if (this.child) throw new Error("A macOS Bluetooth connection is already active.");
     const args = [serviceUUID, ...channels.map(uuidFor)];
     if (this.device) args.push(this.device);
     const child = this.launch(executable, args, { stdio: ["pipe", "pipe", "inherit"] });
@@ -47,11 +49,22 @@ export class NativeGatt {
       fail(new Error("The macOS Bluetooth connection closed."));
       if (this.child === child) this.child = undefined;
     });
-    const { device, writable } = await receive;
-    this.device = device;
-    this.writable = new Set(writable);
-    this.connected = true;
-    return this;
+    try {
+      const { device, writable } = await receive;
+      if (this.child !== child) throw new Error("The macOS Bluetooth connection closed.");
+      if (typeof device !== "string" || !device || !Array.isArray(writable) ||
+          !writable.every(uuid => expectedCharacteristics.has(uuid)) ||
+          (this.device && this.device.toLowerCase() !== device.toLowerCase())) {
+        throw new Error("The macOS Bluetooth bridge returned unexpected device information.");
+      }
+      this.device = device;
+      this.writable = new Set(writable);
+      this.connected = true;
+      return this;
+    } catch (error) {
+      if (this.child === child) this.disconnect();
+      throw error;
+    }
   }
 
   async getPrimaryService() { return this; }
@@ -61,14 +74,22 @@ export class NativeGatt {
       properties: { write: this.writable.has(uuid) },
       readValue: async () => {
         const { bytes } = await this.request({ op: "read", uuid });
+        if (!Array.isArray(bytes) || bytes.length !== 4 ||
+            !bytes.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) {
+          throw new Error("The macOS Bluetooth bridge returned an invalid piano reading.");
+        }
         return new DataView(Uint8Array.from(bytes).buffer);
       },
-      writeValueWithResponse: bytes => this.request({ op: "write", uuid, bytes: [...bytes] }),
+      writeValueWithResponse: async bytes => {
+        const { ok } = await this.request({ op: "write", uuid, bytes: [...bytes] });
+        if (ok !== true) throw new Error("The macOS Bluetooth bridge did not acknowledge the write.");
+      },
     };
   }
 
   request(command) {
     if (!this.connected) throw new Error("The macOS Bluetooth connection closed.");
+    if (this.pending) throw new Error("A macOS Bluetooth request is already in progress.");
     return new Promise((resolve, reject) => {
       this.pending = { resolve, reject };
       this.child.stdin.write(JSON.stringify(command) + "\n");

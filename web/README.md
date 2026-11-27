@@ -66,10 +66,8 @@ From the repository root:
 
 ```sh
 npm ci
-npm test
-npm run test:python
 npx playwright install chromium
-npm run test:browser
+npm run check
 ```
 
 Use `PET_PIANO_TEST_CHROME=1 npm run test:browser` to run the same suite

@@ -1,7 +1,7 @@
 # Pet Piano CLI
 
 From the repository root on macOS, build the CoreBluetooth bridge with
-the Apple Command Line Tools (`swiftc`). Node.js runs the CLI.
+the Apple Command Line Tools (`swiftc`). The CLI uses Node.js 22.12 or later.
 
 ```sh
 npm run cli:build
@@ -23,8 +23,9 @@ npm run --silent piano -- monitor --count 5 --output readings.json
 
 `read` and `sample` emit the same JSON schema as the web app's export.
 Add `--grams-per-portion` to include the same optional upstream estimate.
-Monitor emits each snapshot to stdout or keeps the most recent 25 reads in
-the specified output file. Press Ctrl+C to stop. A setting write uses one
+Monitor emits each snapshot to stdout or writes the most recent 25 reads
+to the specified output file. Each update replaces the file with a
+complete JSON document. Press Ctrl+C to stop. A setting write uses one
 Bluetooth connection to read, change, and verify the field. If a write is
 unconfirmed, the CLI exits with an error. Read the piano again before retrying.
 
