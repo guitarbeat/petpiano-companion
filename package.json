@@ -1,0 +1,12 @@
+{
+  "name": "pet-piano-companion",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/web-piano.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1"
+  }
+}

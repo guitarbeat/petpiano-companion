@@ -52,29 +52,12 @@
         <div>
           <dt>Volume</dt>
           <dd id="volume-summary" class="reading"></dd>
-          <dd id="volume-note" class="muted"></dd>
         </div>
       </dl>
 
       <section class="panel" aria-labelledby="controls-heading">
         <h2 id="controls-heading">Piano controls</h2>
-        <p id="control-layout" class="muted">Verify the Bluetooth layout to unlock settings changes.</p>
-        <details id="layout-check" open>
-          <summary>Verify layout using volume</summary>
-          <p class="muted">Record the official app’s volume for a live read. Then set a different volume in the official app, disconnect it, and refresh here before recording again.</p>
-          <form id="comparison">
-            <label for="observed">Volume in official app</label>
-            <div class="actions">
-              <select id="observed" disabled required>
-                <option value="">Choose 0–7</option>
-                <option>0</option><option>1</option><option>2</option><option>3</option>
-                <option>4</option><option>5</option><option>6</option><option>7</option>
-              </select>
-              <button id="record" type="submit" class="secondary" disabled>Record comparison</button>
-            </div>
-          </form>
-          <p id="comparison-result" role="status">Connect and read the piano to start.</p>
-        </details>
+        <p id="control-read-required" class="muted">Take a live reading with Monitor off to change settings.</p>
         <div class="setting-controls">
           <form id="set-volume">
             <label for="control-volume">Volume</label>
@@ -129,7 +112,7 @@
 
       <details>
         <summary>Firmware status &amp; schedule</summary>
-        <p class="muted">Decoded with the supplied main.bin layout. Your retail firmware version is unverified.</p>
+        <p class="muted">Decoded using the supplied main.bin.</p>
         <dl id="firmware-status" class="diagnostics"></dl>
         <h3>Scheduled meals</h3>
         <dl id="firmware-meals" class="diagnostics"></dl>

@@ -78,7 +78,6 @@ summary { font-weight: 600; cursor: pointer; }
 .setting-controls > form { min-width: 0; }
 form { margin-top: .85rem; }
 form label { display: block; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
-#comparison-result { margin-top: .7rem; font-size: .9rem; }
 #history { list-style: none; margin: .65rem 0 0; padding: 0; }
 #history li { display: grid; grid-template-columns: minmax(5rem, 1fr) 2fr; gap: .3rem 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 #note-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); gap: .4rem; margin-top: .85rem; }

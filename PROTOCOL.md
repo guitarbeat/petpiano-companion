@@ -57,7 +57,8 @@ This is the control channel. Four characteristics, no descriptors:
 The [supplied-image analysis and retail read](FIRMWARE.md)
 corroborate the service UUIDs and four-byte reads. The supplied image places
 some settings and schedule fields differently, and its relationship to the
-installed retail firmware is unresolved.
+exact installed retail firmware version is unresolved. The web app uses
+the supplied image's layout for controls based on the tests below.
 
 Source: PetPianoHass at commit `e88ea01ad0fa349f9c0c0e9b3339986fab178977`,
 by [Batareya16](https://github.com/batareya16). See the pinned
@@ -89,6 +90,24 @@ was captured and mark it stale on failure. For settings writes, use a fresh
 read as the basis for preserving unrelated bits and read back the result.
 An ambiguous disconnect during manual dispensing needs physical
 confirmation before another dispense attempt.
+
+## Retail control verification
+
+On November 27, 2026, direct Bluetooth reads after changing volume in the
+official app showed the volume bits in characteristic 34 tracking the
+setting. Characteristic 35 stayed at the same value.
+
+| Official app volume | 34 (hex) | 35 (hex) |
+| --- | --- | --- |
+| 5 | `03 41 42 a8` | `10 85 33 27` |
+| 4 | `03 41 42 a0` | `10 85 33 27` |
+
+The Chrome web app then confirmed volume, Normal and Tutor level 3,
+melody assist, the daily portion limit, double note, song selection, and
+each meal slot's enabled state, time, and size using write and readback
+on the same piano. All changed settings were restored. Scheduled
+dispensing and audio playback were outside those tests, as was live
+Concert mode.
 
 ## Read-only validation
 

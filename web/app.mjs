@@ -1,14 +1,13 @@
-import { channels, compareVolume, decode, estimateGrams, readPiano, sample, serviceUUID, settingField } from "./piano.mjs";
+import { channels, decode, estimateGrams, readPiano, sample, serviceUUID, settingField } from "./piano.mjs";
 
 const element = id => document.getElementById(id);
 const connect = element("connect");
 const demo = element("demo");
 const status = element("status");
 const monitor = element("monitor");
-const observed = element("observed");
 const calibration = element("grams-per-portion");
 const history = [];
-const comparisons = new Map();
+const writeLayout = "firmware";
 let device;
 let historyDevice;
 let lastLive;
@@ -18,11 +17,6 @@ let monitoring = false;
 let monitorTimer;
 let displayedUpstream;
 const settings = [];
-
-function controlLayout() {
-  const layout = compareVolume([...comparisons.values()]);
-  return layout === "firmware" || layout === "upstream" ? layout : null;
-}
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
@@ -36,21 +30,20 @@ const formatTime = ({ hour, minute, second, pm }) => {
 
 function registerSetting(form, setting, options = {}) {
   const input = form.querySelector("select, input");
-  const { index, firmwareOnly = false, upstreamOnly = false } = options;
-  settings.push({ form, input, setting, index, firmwareOnly, upstreamOnly });
+  const { index } = options;
+  settings.push({ form, input, setting, index });
   form.addEventListener("submit", event => {
     event.preventDefault();
-    const layout = controlLayout();
-    if (!layout || !device || !showingLive || monitoring || busy || !form.reportValidity()) return;
+    if (!canWrite() || !form.reportValidity()) return;
     const selected = input.type === "time" ? input.value : Number(input.value);
     const value = index === undefined ? selected : { index, input: selected };
     try {
-      settingField(layout, setting, value);
+      settingField(writeLayout, setting, value);
     } catch (error) {
       status.textContent = error.message;
       return;
     }
-    refresh({ layout, setting, value });
+    refresh({ layout: writeLayout, setting, value });
   });
 }
 
@@ -90,12 +83,11 @@ const toggleChoices = [[0, "Off"], [1, "On"]];
 const extras = element("extra-settings");
 addSetting(extras, "Melody assist", "melody", { choices: toggleChoices });
 addSetting(extras, "Daily portion limit", "limit", { max: 255 });
-addSetting(extras, "Double note", "doubleNote", { choices: toggleChoices, firmwareOnly: true });
+addSetting(extras, "Double note", "doubleNote", { choices: toggleChoices });
 addSetting(extras, "Song selection", "songMode", {
-  choices: [[1, "Custom song"], [2, "Random library"]], firmwareOnly: true,
+  choices: [[1, "Custom song"], [2, "Random library"]],
 });
 const schedule = element("schedule-settings");
-addSetting(schedule, "Schedule", "schedule", { choices: toggleChoices, upstreamOnly: true });
 for (let index = 0; index < 3; index++) {
   const title = document.createElement("h3");
   title.textContent = `Meal ${index + 1}`;
@@ -104,20 +96,18 @@ for (let index = 0; index < 3; index++) {
   schedule.append(title, row);
   addSetting(row, title.textContent + " state", "mealEnabled", { index, choices: [[0, "Disabled"], [1, "Enabled"]] });
   addSetting(row, title.textContent + " time", "mealTime", { index, type: "time" });
-  addSetting(row, title.textContent + " size", "mealSize", { index, max: 31, firmwareOnly: index === 2 });
+  addSetting(row, title.textContent + " size", "mealSize", { index, max: 31 });
 }
 
 function populateSettings(values) {
-  const upstream = controlLayout() === "upstream";
-  const fields = upstream ? values.upstream : values.firmware;
+  const fields = values.firmware;
   const selected = {
-    volume: upstream ? values.upstreamVolume : values.firmwareVolume,
-    training: fields.mode === "Concert" || fields.mode === 1 ? 8 : values.level,
+    volume: values.firmwareVolume,
+    training: fields.mode === 1 ? 8 : values.level,
     melody: Number(fields.melodyAssist),
     limit: fields.maxPortions,
-    doubleNote: Number(values.firmware.doubleNote),
-    songMode: values.firmware.songMode,
-    schedule: Number(values.upstream.scheduleEnabled),
+    doubleNote: Number(fields.doubleNote),
+    songMode: fields.songMode,
   };
   for (const { input, setting, index } of settings) {
     if (index === undefined) {
@@ -126,7 +116,7 @@ function populateSettings(values) {
     }
     const meal = fields.meals[index];
     if (setting === "mealEnabled") input.value = String(Number(meal.enabled));
-    else if (setting === "mealSize") input.value = meal.portions ?? "";
+    else if (setting === "mealSize") input.value = meal.portions;
     else input.value = meal.hour >= 1 && meal.hour <= 12
       ? `${pad(meal.hour % 12 + (meal.pm ? 12 : 0))}:${pad(meal.minute)}`
       : "";
@@ -224,13 +214,7 @@ function render({ packets, values, capturedAt }, source) {
     ? formatDate(clock)
     : "Clock packet has out-of-range fields.";
   element("level").textContent = String(level);
-  const volumesAgree = firmwareVolume === upstreamVolume;
-  element("volume-summary").textContent = volumesAgree
-    ? `${firmwareVolume} / 7`
-    : `${firmwareVolume} vs ${upstreamVolume}`;
-  element("volume-note").textContent = volumesAgree
-    ? "Both decoders agree"
-    : "main.bin / PetPianoHass";
+  element("volume-summary").textContent = `${firmwareVolume} / 7`;
   element("volume-firmware").textContent = `${firmwareVolume} / 7`;
   element("volume-upstream").textContent = `${upstreamVolume} / 7`;
 
@@ -256,29 +240,23 @@ function errorMessage(error) {
   }
 }
 
+function canWrite() {
+  return Boolean(device && showingLive && !busy && !monitoring);
+}
+
 function updateControls() {
-  const canCompare = showingLive && !busy && !monitoring;
   connect.disabled = busy || !navigator.bluetooth;
   connect.textContent = device ? "Refresh" : "Connect & read";
   demo.disabled = busy;
   monitor.disabled = !monitoring && (!device || busy || document.hidden);
   monitor.textContent = monitoring ? "Stop monitor" : "Monitor";
   monitor.setAttribute("aria-pressed", String(monitoring));
-  observed.disabled = !canCompare;
-  element("record").disabled = !canCompare;
   element("export").disabled = history.length === 0;
-  const layout = controlLayout();
-  const canWrite = canCompare && Boolean(device && layout);
-  for (const { form, firmwareOnly, upstreamOnly } of settings) {
-    const available = (!firmwareOnly || layout === "firmware") && (!upstreamOnly || layout === "upstream");
-    form.hidden = !available;
-    for (const input of form.elements) input.disabled = !canWrite || !available;
+  const writable = canWrite();
+  for (const { form } of settings) {
+    for (const input of form.elements) input.disabled = !writable;
   }
-  const message = element("control-layout");
-  if (!layout) message.textContent = "Verify the Bluetooth layout to unlock settings changes.";
-  else if (!canWrite) message.textContent = "Take a fresh live reading with Monitor off to change settings.";
-  else message.textContent = layout === "firmware" ? "Volume matched main.bin (34)." : "Volume matched PetPianoHass (35).";
-  updateComparisonStatus();
+  element("control-read-required").hidden = writable;
 }
 
 function updateHistory() {
@@ -296,22 +274,6 @@ function updateHistory() {
   }));
 
   updateControls();
-}
-
-function updateComparisonStatus() {
-  const messages = {
-    more: "Record reads at two different volume settings.",
-    both: "Both fields match. These readings don’t distinguish the layouts.",
-    firmware: "Characteristic 34 matches all recorded observations.",
-    upstream: "Characteristic 35 matches all recorded observations.",
-    neither: "Neither field matches every observation. Recheck the official app values.",
-  };
-  const count = comparisons.size;
-  element("comparison-result").textContent = count
-    ? `${count} recorded · ${messages[compareVolume([...comparisons.values()])]}`
-    : showingLive && !monitoring
-      ? `Ready to record. This read shows ${lastLive.values.firmwareVolume} (main.bin) and ${lastLive.values.upstreamVolume} (PetPianoHass).`
-      : monitoring ? "Stop Monitor before recording a comparison." : "Take a fresh live read to record a comparison.";
 }
 
 function stopMonitoring() {
@@ -345,13 +307,11 @@ async function refresh(change) {
     if (device.id !== historyDevice) {
       historyDevice = device.id;
       history.length = 0;
-      comparisons.clear();
     }
     lastLive = snapshot;
     showingLive = true;
     history.unshift(snapshot);
     if (history.length > 25) history.pop();
-    observed.value = "";
     render(lastLive, "Live read");
     populateSettings(snapshot.values);
     if (change) {
@@ -394,20 +354,6 @@ document.addEventListener("visibilitychange", () => {
   updateControls();
 });
 
-element("comparison").addEventListener("submit", event => {
-  event.preventDefault();
-  if (!showingLive || busy || monitoring || observed.value === "") return;
-  const { firmwareVolume, upstreamVolume } = lastLive.values;
-  comparisons.set(lastLive.capturedAt.toISOString(), {
-    capturedAt: lastLive.capturedAt,
-    observed: Number(observed.value),
-    firmwareVolume,
-    upstreamVolume,
-  });
-  populateSettings(lastLive.values);
-  updateHistory();
-});
-
 element("export").addEventListener("click", () => {
   const calibrationValue = calibration.valueAsNumber;
   const gramsPerPortion = estimateGrams(1, calibrationValue) === null ? null : calibrationValue;
@@ -423,7 +369,7 @@ element("export").addEventListener("click", () => {
     },
   }));
   const url = URL.createObjectURL(new Blob([
-    JSON.stringify({ snapshots, gramsPerPortion, comparisons: [...comparisons.values()] }, null, 2),
+    JSON.stringify({ snapshots, gramsPerPortion }, null, 2),
   ], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

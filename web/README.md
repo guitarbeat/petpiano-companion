@@ -1,4 +1,4 @@
-# Pet Piano web prototype
+# Pet Piano web app
 
 Run this from the repository root:
 
@@ -6,7 +6,7 @@ Run this from the repository root:
 python3 -m http.server 8765 --bind 127.0.0.1 --directory web
 ```
 
-Open [localhost:8765](http://localhost:8765/) in Google Chrome on the Mac.
+Open [127.0.0.1:8765](http://127.0.0.1:8765/) in Google Chrome on the Mac.
 Disconnect the official app, power on the piano, and choose **Connect &
 read**. Select `PetPiano` in Chrome’s chooser. **Refresh** reads it again
 using the device selected for this tab. **View sample** opens the
@@ -14,11 +14,10 @@ November 26 retail capture without a piano.
 
 After a live read, **Monitor** takes short reads every 30 seconds and
 stops on error or when the tab is hidden. The last 25 successful reads
-stay in the tab. **Export JSON** saves those reads and any recorded
-volume comparisons.
+stay in the tab. **Export JSON** saves those reads.
 
 The top links jump to the Overview, Custom song editor, and Activity
-history on the same page. Volume comparison sits under Piano controls.
+history on the same page.
 
 **Firmware status & schedule** shows the fields decoded using
 `main.bin`, including the reward-due counter, battery estimate, and
@@ -42,28 +41,33 @@ The page uses the browser’s Bluetooth adapter. The HTTP server only
 serves local files. Loopback gives Chrome the
 secure context it needs for Web Bluetooth. See [Chrome’s Bluetooth guide](https://developer.chrome.com/docs/capabilities/bluetooth).
 
-Volume candidates are shown separately because the supplied firmware and
-PetPianoHass place the value in different characteristics. Compare live
-reads against two distinct settings in the official app and disconnect it
-before each read. See [firmware findings](../FIRMWARE.md).
+**Piano controls** are available after a live read with Monitor off.
+They use the `main.bin` fields verified on the project's retail piano.
+Each change reads the target characteristic before writing, waits for a
+response, and checks the requested value in a fresh read. After an
+unconfirmed change, take a fresh read before trying again. See the
+[retail test results](../PROTOCOL.md#retail-control-verification).
 
-When exactly one layout matches the comparisons, **Piano controls** unlock
-in Overview. Choose a volume or Normal/Tutor level with Monitor off. Each
-change reads the target characteristic just before writing, waits for an
-acknowledgement, and checks the requested value in a fresh read. After an
-unconfirmed change, take a fresh read before trying again. Comparisons
-belong to the selected device and last for the current tab session.
+Controls include volume, training and Concert mode, melody assist,
+daily portion limit, double note, song selection, and the enabled state,
+time, and size for each of the three meal slots. Live testing verified
+the meal settings over Bluetooth. Scheduled dispensing, audio playback,
+and Concert mode still need live testing. The song editor works with the
+SD card format. Entering hardware recording mode from the browser still
+needs protocol evidence.
 
-The [official settings guide](https://thepetpiano.com/pages/piano-settings)
-also describes Concert, melody assist, portion control, recording, and
-AutoFeeder. The web app exposes Concert, melody assist, daily portion
-limit, and up to three independently editable meal slots. Layout-specific
-controls include the upstream schedule switch and the supplied-image
-double-note and song-selection fields. The upstream map supplies sizes
-for meals 1 and 2, while the supplied image exposes all three.
+## Tests
 
-The song editor works with the SD card format. Entering the piano's
-hardware recording mode from the browser still needs protocol evidence.
-Activity shows browser-observed progress snapshots for the current tab
-and exports them as JSON. The retail hardware write paths still need
-verification before relying on schedules for unattended feeding.
+From the repository root:
+
+```sh
+npm ci
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+Use `PET_PIANO_TEST_CHROME=1 npm run test:browser` to run the same suite
+with an installed Google Chrome instead. Tests start a separate loopback
+server and simulate Bluetooth. They exercise the firmware controls after reconnection,
+write feedback, keyboard access, and axe accessibility checks.

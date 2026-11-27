@@ -100,16 +100,6 @@ export function estimateGrams(portionsToday, gramsPerPortion) {
 
 const latestRead = new WeakMap();
 
-export function compareVolume(observations) {
-  if (new Set(observations.map(item => item.observed)).size < 2) return "more";
-  const firmware = observations.every(item => item.observed === item.firmwareVolume);
-  const upstream = observations.every(item => item.observed === item.upstreamVolume);
-  if (firmware && upstream) return "both";
-  if (firmware) return "firmware";
-  if (upstream) return "upstream";
-  return "neither";
-}
-
 export function settingField(layout, setting, value) {
   if (layout !== "firmware" && layout !== "upstream") throw new Error("Resolve the Bluetooth layout first.");
   const firmware = layout === "firmware";
