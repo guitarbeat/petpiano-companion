@@ -30,15 +30,9 @@ macOS Command Line Tools. Build the Bluetooth bridge with
 
 ## Status
 
-The first retail-unit capture identifies one custom BLE service and four
-characteristics. [PetPianoHass](https://github.com/batareya16/PetPianoHass)
-independently mapped their payloads. [PROTOCOL.md](PROTOCOL.md) records the
-upstream field map and the retail-unit tests.
-[FIRMWARE.md](FIRMWARE.md) records what the supplied ESP32 image confirms.
-All four characteristics resolve to one firmware callback. A retail read
-confirmed the four-byte responses. The web app uses the supplied
-`main.bin` layout for controls after live testing on the project's retail
-unit. It also shows the PetPianoHass interpretation in diagnostics.
+The companion uses one custom BLE service with four four-byte characteristics.
+[PROTOCOL.md](PROTOCOL.md) records the retail-unit tests.
+[FIRMWARE.md](FIRMWARE.md) documents the fields in the supplied ESP32 image.
 
 The supported write layout is the one checked on the project's retail
 piano. See the [hardware verification notes](PROTOCOL.md#retail-control-verification)

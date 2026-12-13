@@ -1,4 +1,4 @@
-import { channels, decode, estimateGrams, exportReadings, historyLimit, monitorIntervalMs, readPiano, sample, serviceUUID } from "./piano.mjs";
+import { channels, decode, exportReadings, historyLimit, monitorIntervalMs, readPiano, sample, serviceUUID } from "./piano.mjs";
 import { mealCount, mealSettings, settings, settingChangeRequest } from "./settings.mjs";
 
 const element = id => document.getElementById(id);
@@ -6,7 +6,7 @@ const connect = element("connect");
 const demo = element("demo");
 const status = element("status");
 const monitor = element("monitor");
-const calibration = element("grams-per-portion");
+const syncClock = element("sync-clock");
 const history = [];
 let device;
 let historyDevice;
@@ -15,13 +15,10 @@ let showingLive = false;
 let busy = false;
 let monitoring = false;
 let monitorTimer;
-let displayedUpstream;
 const settingControls = [];
 
 const pad = number => String(number).padStart(2, "0");
 const monthName = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
-const yesNo = value => value ? "Yes" : "No";
-const onOff = value => value ? "On" : "Off";
 const formatDate = ({ month, day }) => `${monthName.format(new Date(Date.UTC(2000, month - 1)))} ${day}`;
 const formatTime = ({ hour, minute, second, pm }) => {
   const seconds = second === undefined ? "" : `:${pad(second)}`;
@@ -141,45 +138,8 @@ function renderFirmware(firmware) {
   }));
 }
 
-function renderGrams() {
-  if (!displayedUpstream) return;
-  const grams = estimateGrams(displayedUpstream.portionsToday, calibration.valueAsNumber);
-  element("grams-estimate").textContent = grams === null
-    ? calibration.value === "" ? "Estimate unavailable" : "Enter 0.1–500 g per portion"
-    : `Estimated grams: ${grams.toFixed(1)} g`;
-}
-
-function renderUpstream(upstream) {
-  displayedUpstream = upstream;
-  const { clock, battery, wallPower, jammed, mode, level, volume, portionsToday,
-    scheduleEnabled, maxPortions, melodyAssist, meals } = upstream;
-  renderRows(element("upstream-readings"), [
-    ["Mode", mode],
-    ["Tutor level", `${level} / 7`],
-    ["Volume", `${volume} / 7`],
-    ["Device time", clock ? `${formatTime(clock)} · ${formatDate(clock)}` : "Unavailable"],
-    ["Battery", `${battery}%`],
-    ["Wall power", yesNo(wallPower)],
-    ["Motor jam", yesNo(jammed)],
-    ["Schedule active", onOff(scheduleEnabled)],
-    ["Portions today (upstream count)", portionsToday],
-    ["Daily portion limit", maxPortions],
-    ["Melody assist", onOff(melodyAssist)],
-  ]);
-  renderRows(element("upstream-meals"), meals.map((meal, index) => {
-    const { enabled, hour, portions } = meal;
-    const slot = enabled
-      ? `Enabled · ${hour >= 1 && hour <= 12 ? formatTime(meal) : "Time unavailable"}`
-      : "Disabled";
-    return [`Meal ${index + 1}`, portions === null ? slot : `${slot} · Size: ${portions} portions`];
-  }));
-  renderGrams();
-}
-
-calibration.addEventListener("input", renderGrams);
-
 function render({ packets, values, capturedAt }, source) {
-  const { clock, level, firmwareVolume, upstreamVolume } = values;
+  const { clock, level, firmwareVolume } = values;
   element("snapshot").hidden = false;
   element("empty-overview").hidden = true;
   element("snapshot").dataset.source = source.startsWith("Stale") ? "stale" :
@@ -195,11 +155,8 @@ function render({ packets, values, capturedAt }, source) {
     : "Clock packet has out-of-range fields.";
   element("level").textContent = String(level);
   element("volume-summary").textContent = `${firmwareVolume} / 7`;
-  element("volume-firmware").textContent = `${firmwareVolume} / 7`;
-  element("volume-upstream").textContent = `${upstreamVolume} / 7`;
 
   renderFirmware(values.firmware);
-  renderUpstream(values.upstream);
   renderRows(element("packets"), channels.map(channel => [
     channel,
     Array.from(packets[channel], byte => byte.toString(16).padStart(2, "0")).join(" "),
@@ -233,6 +190,7 @@ function updateControls() {
   monitor.setAttribute("aria-pressed", String(monitoring));
   element("export").disabled = history.length === 0;
   const writable = canWrite();
+  syncClock.disabled = !writable;
   for (const { form } of settingControls) {
     for (const input of form.elements) input.disabled = !writable;
   }
@@ -247,8 +205,8 @@ function updateHistory() {
     time.dateTime = snapshot.capturedAt.toISOString();
     time.textContent = snapshot.capturedAt.toLocaleTimeString();
     const reading = document.createElement("span");
-    const { level, firmware, upstream, firmwareVolume, upstreamVolume } = snapshot.values;
-    reading.textContent = `Level ${level} · Rewards due (main.bin): ${firmware.rewardDue} · ${upstream.mode} (PetPianoHass) · Volume 34: ${firmwareVolume}, 35: ${upstreamVolume}`;
+    const { level, firmware, firmwareVolume } = snapshot.values;
+    reading.textContent = `Level ${level} · Rewards due: ${firmware.rewardDue} · Volume ${firmwareVolume} / 7`;
     row.append(time, reading);
     return row;
   }));
@@ -296,7 +254,7 @@ async function refresh(change) {
     populateSettings(snapshot.values);
     if (change) {
       status.textContent = snapshot.settingVerified
-        ? "Setting confirmed by the piano."
+        ? change.setting === "clock" ? "Clock synced." : "Setting confirmed by the piano."
         : "The piano did not report the requested setting. Review the new reading before trying again.";
     } else {
       status.textContent = monitoring ? "Monitoring · next read in 30 seconds." : "Read complete. Bluetooth disconnected.";
@@ -317,6 +275,9 @@ async function refresh(change) {
 }
 
 connect.addEventListener("click", () => refresh());
+syncClock.addEventListener("click", () => {
+  if (canWrite()) refresh({ setting: "clock" });
+});
 monitor.addEventListener("click", () => {
   if (monitoring) {
     stopMonitoring();
@@ -336,7 +297,7 @@ document.addEventListener("visibilitychange", () => {
 
 element("export").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([
-    exportReadings(history, calibration.valueAsNumber),
+    exportReadings(history),
   ], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

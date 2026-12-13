@@ -1,4 +1,4 @@
-import { settingField, writeLayout } from "./piano.mjs";
+import { settingField } from "./piano.mjs";
 
 export const mealCount = 3;
 
@@ -51,8 +51,8 @@ export function settingChangeRequest(setting, input, { index, useToken = false }
       throw new Error(`Enter an integer from ${definition.min} to ${definition.max}.`);
     }
   }
-  const change = { layout: writeLayout, setting, value: index === undefined ? value : { index, input: value } };
-  settingField(change.layout, change.setting, change.value);
+  const change = { setting, value: index === undefined ? value : { index, input: value } };
+  settingField(change.setting, change.value);
   return change;
 }
 

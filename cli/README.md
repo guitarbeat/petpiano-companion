@@ -21,8 +21,8 @@ npm run --silent piano -- set meal 1 time 19:15
 npm run --silent piano -- monitor --count 5 --output readings.json
 ```
 
-`read` and `sample` emit the same JSON schema as the web app's export.
-Add `--grams-per-portion` to include the same optional upstream estimate.
+`read` and `sample` emit schema 2, the same JSON format as the web app's
+export, with decoded readings and raw Bluetooth bytes.
 Monitor emits each snapshot to stdout or writes the most recent 25 reads
 to the specified output file. Each update replaces the file with a
 complete JSON document. Press Ctrl+C to stop. A setting write uses one

@@ -15,11 +15,11 @@ class Piano:
         self.node = node
         self._cli = Path(__file__).resolve().parent / "cli" / "petpiano.mjs"
 
-    def read(self, *, grams_per_portion: float | None = None) -> dict:
-        return self._read("read", grams_per_portion)
+    def read(self) -> dict:
+        return self._run("read", live=True)
 
-    def sample(self, *, grams_per_portion: float | None = None) -> dict:
-        return self._read("sample", grams_per_portion)
+    def sample(self) -> dict:
+        return self._run("sample", live=False)
 
     def set(self, setting: str, *values: str | int) -> dict:
         """Pass a setting and values as shown in the CLI's set help."""
@@ -30,10 +30,6 @@ class Piano:
 
     def set_training(self, level: int | str) -> dict:
         return self.set("training", level)
-
-    def _read(self, command: str, calibration: float | None) -> dict:
-        args = [] if calibration is None else ["--grams-per-portion", str(calibration)]
-        return self._run(command, *args, live=command == "read")
 
     def _run(self, *args: str, live: bool) -> dict:
         command = [self.node, str(self._cli), *args]
@@ -55,7 +51,7 @@ class Piano:
         except ValueError as error:
             raise PianoError("The CLI returned invalid JSON.") from error
         version = response.get("schemaVersion") if isinstance(response, dict) else None
-        if type(version) is not int or version != 1:
+        if type(version) is not int or version != 2:
             raise PianoError("Unsupported Pet Piano response version.")
         snapshots = response.get("snapshots")
         if not isinstance(snapshots, list) or len(snapshots) != 1 or not isinstance(snapshots[0], dict):

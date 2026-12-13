@@ -10,10 +10,9 @@ struct PianoProtocolTests {
         .schedule: Data([0x00, 0x1b, 0x38, 0x5c])
     ]
 
-    @Test func testSnapshotDistinguishesTheTwoVolumeFields() throws {
+    @Test func testSnapshotDecodesVolume() throws {
         let snapshot = try PianoSnapshot(packets: packets, capturedAt: Date(timeIntervalSince1970: 0))
         #expect(snapshot.firmwareVolume == 5)
-        #expect(snapshot.upstreamVolume == 4)
         #expect(snapshot.trainingLevel == 3)
         #expect(snapshot.clock.month == 11)
         #expect(snapshot.clock.day == 26)

@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { NativeGatt } from "../cli/native-gatt.mjs";
-import { decode, exportReadings, readPiano, sample, serviceUUID, uuidFor, writeLayout } from "../web/piano.mjs";
+import { decode, exportReadings, readPiano, sample, serviceUUID, uuidFor } from "../web/piano.mjs";
 
 const cli = fileURLToPath(new URL("../cli/petpiano.mjs", import.meta.url));
 const run = (...args) => promisify(execFile)(process.execPath, [cli, ...args]);
@@ -51,7 +51,7 @@ test("the native transport reads, writes, and verifies on one connection", async
     return child;
   });
   const snapshot = await readPiano(gatt, () => {}, 1000, {
-    layout: writeLayout, setting: "training", value: 5,
+    setting: "training", value: 5,
   });
   assert.equal(snapshot.values.level, 5);
   assert.equal(snapshot.settingVerified, true);
@@ -83,8 +83,8 @@ test("the native transport rejects another device and out-of-range packet bytes"
 });
 
 test("CLI sample uses the shared export and validates settings before connecting", async () => {
-  const { stdout } = await run("sample", "--grams-per-portion", "2");
-  assert.equal(stdout.trim(), exportReadings([{ packets: sample, values: decode(sample) }], 2));
+  const { stdout } = await run("sample");
+  assert.equal(stdout.trim(), exportReadings([{ packets: sample, values: decode(sample) }]));
   await assert.rejects(run("set", "training", "9"), /Choose normal|Choose 1/);
   await assert.rejects(run("set", "meal", "2", "time", "12:05"), /15 minutes|:15/);
 });
@@ -104,8 +104,8 @@ test("CLI exports replace a complete JSON file and clean up after a failed repla
   t.after(() => rm(directory, { recursive: true }));
   const file = join(directory, "readings.json");
   await run("sample", "--output", file);
-  await run("sample", "--output", file, "--grams-per-portion", "2");
-  assert.equal(JSON.parse(await readFile(file, "utf8")).gramsPerPortion, 2);
+  await run("sample", "--output", file);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).schemaVersion, 2);
   await assert.rejects(run("sample", "--output", directory), /rename/);
   assert.deepEqual(await readdir(directory), ["readings.json"]);
 });

@@ -1,8 +1,7 @@
 export const serviceUUID = "60462f12-9543-9999-12c8-58b459a2712d";
-export const writeLayout = "firmware";
 export const monitorIntervalMs = 30_000;
 export const historyLimit = 25;
-export const readingsSchemaVersion = 1;
+export const readingsSchemaVersion = 2;
 export const channels = ["34", "35", "36", "37"];
 export const uuidFor = channel => channel + "333333-2222-2222-1111-111100000000";
 
@@ -41,34 +40,11 @@ export function decode(packets) {
     clock.hour >= 1 && clock.hour <= 12 && clock.minute < 60 && clock.second < 60;
   const clockReading = clockValid ? clock : null;
   const level = field(words[34], 24, 7);
-  const upstreamVolume = field(words[35], 3, 7);
 
   return {
     clock: clockReading,
     level,
     firmwareVolume: field(words[34], 3, 7),
-    upstreamVolume,
-    // Comparison map from PetPianoHass e88ea01. The supplied binary uses a different layout.
-    upstream: {
-      clock: clockReading,
-      level,
-      volume: upstreamVolume,
-      mode: level > 0 ? "Tutor" : field(words[34], 0, 3) === 1 ? "Concert" : "Normal",
-      battery: Math.round(field(words[34], 8, 63) * 100 / 63),
-      portionsToday: field(words[34], 14, 255),
-      wallPower: Boolean(field(words[34], 23, 1)),
-      jammed: Boolean(field(words[34], 30, 1)),
-      melodyAssist: Boolean(field(words[35], 2, 1)),
-      maxPortions: field(words[35], 6, 255),
-      scheduleEnabled: Boolean(field(words[35], 31, 1)),
-      meals: [0, 1, 2].map(index => ({
-        enabled: Boolean(field(words[37], index * 8 + 7, 1)),
-        hour: field(words[37], index * 8 + 2, 15),
-        minute: field(words[37], index * 8, 3) * 15,
-        pm: Boolean(field(words[37], index * 8 + 6, 1)),
-        portions: index < 2 ? field(words[35], 17 + index * 5, 31) : null,
-      })),
-    },
     firmware: {
       mode: field(words[34], 0, 3),
       melodyAssist: Boolean(field(words[34], 2, 1)),
@@ -97,76 +73,51 @@ export function decode(packets) {
   };
 }
 
-export function estimateGrams(portionsToday, gramsPerPortion) {
-  if (!Number.isFinite(gramsPerPortion) || gramsPerPortion < 0.1 || gramsPerPortion > 500) return null;
-  return Math.round(portionsToday * gramsPerPortion * 10) / 10;
-}
-
-export function exportReadings(history, calibration) {
-  const gramsPerPortion = estimateGrams(1, calibration) === null ? null : calibration;
+export function exportReadings(history) {
   const snapshots = history.map(snapshot => ({
     ...snapshot,
     packets: Object.fromEntries(channels.map(channel => [channel, [...snapshot.packets[channel]]])),
-    values: {
-      ...snapshot.values,
-      upstream: {
-        ...snapshot.values.upstream,
-        estimatedGrams: estimateGrams(snapshot.values.upstream.portionsToday, gramsPerPortion),
-      },
-    },
   }));
-  return JSON.stringify({ schemaVersion: readingsSchemaVersion, snapshots, gramsPerPortion }, null, 2);
+  return JSON.stringify({ schemaVersion: readingsSchemaVersion, snapshots }, null, 2);
 }
 
 const latestRead = new WeakMap();
 
-export function settingField(layout, setting, value) {
-  if (layout !== "firmware" && layout !== "upstream") throw new Error("Resolve the Bluetooth layout first.");
-  const firmware = layout === "firmware";
+export function settingField(setting, value) {
   const field = (channel, shift, max, input = value) => {
     if (!Number.isInteger(input) || input < 0 || input > max) throw new Error("Invalid setting value.");
     return { channel, mask: max << shift, bits: input << shift };
   };
   switch (setting) {
-    case "volume": return field(firmware ? "34" : "35", 3, 7);
+    case "volume": return field("34", 3, 7);
     case "training":
       if (value === 8) return { channel: "34", mask: (7 << 24) | 3, bits: 1 };
       return { ...field("34", 24, 7), mask: (7 << 24) | 3 };
-    case "melody": return field(firmware ? "34" : "35", 2, 1);
-    case "limit": return field(firmware ? "34" : "35", 6, 255);
-    case "doubleNote":
-      if (firmware) return field("37", 29, 1);
-      break;
+    case "melody": return field("34", 2, 1);
+    case "limit": return field("34", 6, 255);
+    case "doubleNote": return field("37", 29, 1);
     case "songMode":
-      if (firmware && (value === 1 || value === 2)) return field("35", 15, 3);
-      break;
-    case "schedule":
-      if (!firmware) return field("35", 31, 1);
+      if (value === 1 || value === 2) return field("35", 15, 3);
       break;
     case "mealEnabled":
     case "mealTime":
     case "mealSize": {
       const { index, input } = value;
       if (!Number.isInteger(index) || index < 0 || index > 2) break;
-      if (setting === "mealEnabled") return firmware
-        ? field("34", 27 + index, 1, input)
-        : field("37", index * 8 + 7, 1, input);
-      if (setting === "mealSize") {
-        if (firmware || index < 2) return field("35", 17 + index * 5, 31, input);
-        break;
-      }
+      if (setting === "mealEnabled") return field("34", 27 + index, 1, input);
+      if (setting === "mealSize") return field("35", 17 + index * 5, 31, input);
       const match = /^(\d{2}):(00|15|30|45)$/.exec(input);
       if (!match || Number(match[1]) > 23) throw new Error("Choose a time at :00, :15, :30, or :45.");
       const hour = Number(match[1]);
-      return field("37", index * (firmware ? 7 : 8), 127,
+      return field("37", index * 7, 127,
         Number(match[2]) / 15 | ((hour % 12 || 12) << 2) | ((hour >= 12 ? 1 : 0) << 6));
     }
   }
-  throw new Error("This setting is unavailable for the selected Bluetooth layout.");
+  throw new Error("This setting is unavailable.");
 }
 
-export function settingChange(packets, layout, setting, value) {
-  const { channel, mask, bits } = settingField(layout, setting, value);
+export function settingChange(packets, setting, value) {
+  const { channel, mask, bits } = settingField(setting, value);
   const word = readWord(packets[channel]);
   if (channel === "34" && (word >>> 31)) {
     throw new Error("The dispense flag is set. Wait for it to clear before changing settings.");
@@ -176,6 +127,32 @@ export function settingChange(packets, layout, setting, value) {
     channel,
     bytes: expected === word ? null : wordBytes(expected),
     matches: actual => (readWord(actual[channel]) & mask) === (expected & mask),
+  };
+}
+
+function clockChange(now) {
+  const year = now.getFullYear();
+  if (!Number.isInteger(year) || year < 2000 || year > 2063) {
+    throw new Error("The piano clock supports years 2000 through 2063.");
+  }
+  const month = now.getMonth();
+  const day = now.getDate();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+  const second = now.getSeconds();
+  const expected = Date.UTC(year, month, day, hour, minute, second);
+  const bytes = wordBytes(((year - 2000) << 26) | ((month + 1) << 22) | (day << 17) |
+    (Number(hour >= 12) << 16) | ((hour % 12 || 12) << 12) | (minute << 6) | second);
+  return {
+    bytes,
+    matches(packets) {
+      const { clock, firmware } = decode(packets);
+      if (!clock) return false;
+      const actual = Date.UTC(2000 + firmware.rtcYear, clock.month - 1, clock.day,
+        clock.hour % 12 + (clock.pm ? 12 : 0), clock.minute, clock.second);
+      const elapsed = actual - expected;
+      return elapsed >= 0 && elapsed <= 15_000;
+    },
   };
 }
 
@@ -221,14 +198,14 @@ export async function readPiano(gatt, onPhase, timeoutMs = 15_000, change) {
     }
     // Read the write target immediately before editing the packed word.
     if (!change) return snapshot();
-    const { layout, setting, value } = change;
-    const { channel } = settingField(layout, setting, value);
+    const { setting, value } = change;
+    const channel = setting === "clock" ? "36" : settingField(setting, value).channel;
     const characteristic = characteristics[channel];
     const current = await characteristic.readValue();
     checkTimeout();
     if (current.byteLength !== 4) throw new Error(`Characteristic ${channel} requires four bytes.`);
     const packet = new Uint8Array(current.buffer, current.byteOffset, current.byteLength);
-    const command = settingChange({ [channel]: packet }, layout, setting, value);
+    const command = setting === "clock" ? clockChange(new Date()) : settingChange({ [channel]: packet }, setting, value);
     let writeError;
     if (command.bytes) {
       if (!characteristic.properties.write) throw new Error(`Characteristic ${channel} does not offer writes with response.`);

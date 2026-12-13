@@ -50,10 +50,6 @@ select, input[type="number"] {
   color: var(--ink);
   font: inherit;
 }
-.calibration { margin-top: .8rem; }
-.calibration label { display: block; margin-bottom: .35rem; font-size: .9rem; font-weight: 600; }
-.calibration input { width: 8rem; margin: 0 .45rem .25rem 0; }
-.calibration output { font-size: .9rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 #status, .muted, #snapshot-source { color: var(--muted); font-size: .9rem; }
 .empty-state { padding: 1.25rem; background: var(--wash); border-radius: .55rem; }

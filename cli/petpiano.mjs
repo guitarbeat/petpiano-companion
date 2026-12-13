@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs, promisify } from "node:util";
 import {
-  decode, estimateGrams, exportReadings, historyLimit, monitorIntervalMs, readPiano,
+  decode, exportReadings, historyLimit, monitorIntervalMs, readPiano,
   sample,
 } from "../web/piano.mjs";
 import { cliSettingHelp, parseCliSetting } from "../web/settings.mjs";
@@ -15,9 +15,9 @@ import { NativeGatt } from "./native-gatt.mjs";
 
 const help = `Usage: npm run piano -- <command>
 
-  read [--grams-per-portion <g>] [--output <file>]
-  sample [--grams-per-portion <g>] [--output <file>]
-  monitor [--count <n>] [--grams-per-portion <g>] [--output <file>]
+  read [--output <file>]
+  sample [--output <file>]
+  monitor [--count <n>] [--output <file>]
 ${cliSettingHelp}
   song read <file>
   song write <new-file> <sample-id>...
@@ -76,7 +76,7 @@ export async function runCli(args, {
     allowPositionals: true,
     options: {
       help: { type: "boolean", short: "h" }, device: { type: "string" },
-      count: { type: "string" }, "grams-per-portion": { type: "string" }, output: { type: "string" },
+      count: { type: "string" }, output: { type: "string" },
     },
   });
   if (!command || values.help) {
@@ -85,8 +85,8 @@ export async function runCli(args, {
   }
 
   const allowedOptions = {
-    read: ["device", "grams-per-portion", "output"], sample: ["grams-per-portion", "output"],
-    monitor: ["device", "count", "grams-per-portion", "output"], set: ["device"], song: [],
+    read: ["device", "output"], sample: ["output"],
+    monitor: ["device", "count", "output"], set: ["device"], song: [],
   };
   if (!Object.hasOwn(allowedOptions, command)) throw new Error("Unknown command. Use --help.");
   for (const option of Object.keys(values)) {
@@ -95,17 +95,12 @@ export async function runCli(args, {
   if (command === "song") return song(positionals, stdout);
   if (command !== "set" && positionals.length) throw new Error("Unexpected argument. Use --help.");
   const change = command === "set" ? parseCliSetting(positionals) : undefined;
-  const calibration = values["grams-per-portion"] === undefined ? null : Number(values["grams-per-portion"]);
-  if (values["grams-per-portion"] !== undefined && estimateGrams(1, calibration) === null) {
-    throw new Error("Calibration must be 0.1–500 g per portion.");
-  }
-
   const history = [];
   const save = async snapshot => {
     history.unshift(snapshot);
     if (history.length > historyLimit) history.pop();
-    if (values.output) await saveReadings(values.output, exportReadings(history, calibration) + "\n");
-    else stdout.write(exportReadings([snapshot], calibration) + "\n");
+    if (values.output) await saveReadings(values.output, exportReadings(history) + "\n");
+    else stdout.write(exportReadings([snapshot]) + "\n");
   };
   if (command === "sample") return save({ packets: sample, values: decode(sample) });
   if (values.device && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(values.device)) {

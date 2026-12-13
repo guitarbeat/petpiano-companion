@@ -19,13 +19,10 @@ stay in the tab. **Export JSON** saves those reads.
 The top links jump to the Overview, Custom song editor, and Activity
 history on the same page.
 
-**Firmware status & schedule** shows the fields decoded using
-`main.bin`, including the reward-due counter, battery estimate, and
-three meal slots. The installed retail firmware has yet to be identified.
-**PetPianoHass readings** shows the [pinned upstream decoder's](https://github.com/batareya16/PetPianoHass/blob/e88ea01ad0fa349f9c0c0e9b3339986fab178977/custom_components/pet_piano/coordinator.py)
-interpretation of those same packets. Grams per portion is an optional
-tab-local calibration for the upstream count. JSON export includes both
-maps, the raw bytes, and estimates computed with the calibration at export.
+**Piano status & schedule** shows the reward-due counter, battery estimate,
+and three meal slots. **Sync piano clock** sets the piano to the computer's
+local time after a live read and verifies the result. It runs only when clicked.
+JSON export schema 2 contains the decoded readings and raw Bluetooth bytes.
 
 **Custom song** builds or opens the SD card's `cs.pp` format. Add sample
 IDs 1–18, remove any entry, then download a file containing 1–25 entries.

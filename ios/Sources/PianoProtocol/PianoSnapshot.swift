@@ -43,7 +43,6 @@ public struct PianoSnapshot: Equatable, Sendable {
     public let clock: PianoClock
     public let trainingLevel: Int
     public let firmwareVolume: Int
-    public let upstreamVolume: Int
     public let packets: [PianoCharacteristic: Data]
 
     public init(packets: [PianoCharacteristic: Data], capturedAt: Date) throws {
@@ -54,14 +53,13 @@ public struct PianoSnapshot: Equatable, Sendable {
             words[characteristic] = bytes.reduce(0) { ($0 << 8) | UInt32($1) }
         }
         let status = words[.status, default: 0]
-        let settings = words[.settings, default: 0]
         let time = words[.clock, default: 0]
         let month = Self.field(time, shift: 22, mask: 0xf)
         let day = Self.field(time, shift: 17, mask: 0x1f)
         let hour = Self.field(time, shift: 12, mask: 0xf)
         let minute = Self.field(time, shift: 6, mask: 0x3f)
         let second = Self.field(time, shift: 0, mask: 0x3f)
-        // Only month/day are shared by the two maps. February 29 is possible.
+        // February 29 is valid for a leap year.
         let monthLengths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
         guard (1...12).contains(month), (1...monthLengths[month - 1]).contains(day),
               (1...12).contains(hour), minute < 60, second < 60 else {
@@ -73,7 +71,6 @@ public struct PianoSnapshot: Equatable, Sendable {
                                 second: second, isPM: Self.field(time, shift: 16, mask: 1) == 1)
         self.trainingLevel = Self.field(status, shift: 24, mask: 7)
         self.firmwareVolume = Self.field(status, shift: 3, mask: 7)
-        self.upstreamVolume = Self.field(settings, shift: 3, mask: 7)
     }
 
     private static func field(_ word: UInt32, shift: Int, mask: UInt32) -> Int {

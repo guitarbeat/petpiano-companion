@@ -76,6 +76,21 @@ test("ignored writes stay unconfirmed and failed refreshes lock settings", async
   await expect(button(page, "Set volume")).toBeDisabled();
 });
 
+test("clock sync is explicit and verifies the local time", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 28, 0, 1, 2));
+  await loadPiano(page);
+  await button(page, "View sample").click();
+  await expect(button(page, "Sync piano clock")).toBeDisabled();
+  await connectPiano(page);
+  expect(await page.evaluate(() => window.pianoFixture.writes)).toEqual([]);
+  await button(page, "Sync piano clock").click();
+  await expect(page.locator("#status")).toHaveText("Clock synced.");
+  await expect(page.locator("#clock")).toHaveText("12:01:02 AM");
+  expect(await page.evaluate(() => window.pianoFixture.writes)).toEqual([
+    { channel: "36", bytes: [0x6a, 0xf8, 0xc0, 0x42] },
+  ]);
+});
+
 test("one-page app is keyboard reachable and passes axe in sample and live states", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadPiano(page);
@@ -148,7 +163,7 @@ test("browser and CLI write and read back the same bytes for every setting", asy
   await button(page, "Export JSON").click();
   const download = await downloadPromise;
   const report = JSON.parse(await readFile(await download.path(), "utf8"));
-  expect(report.schemaVersion).toBe(1);
+  expect(report.schemaVersion).toBe(2);
   const withoutTimestamp = ({ capturedAt, ...snapshot }) => snapshot;
   expect(report.snapshots.slice(0, cases.length).reverse().map(withoutTimestamp))
     .toEqual(cliSnapshots.map(withoutTimestamp));
